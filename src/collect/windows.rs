@@ -1,11 +1,11 @@
-//! Windows: sysinfo for processes, the registry for startup apps, one Win32 call for power.
+//! Windows: sysinfo for processes, the registry for startup apps, performance counters for the rest.
 
 use super::{Counters, Facts, NetRaw, Raw, home_dir, run};
 use crate::apps;
 use crate::snapshot::*;
-use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::Path;
+use std::sync::OnceLock;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 #[repr(C)]
@@ -24,15 +24,92 @@ unsafe extern "system" {
     fn GetSystemPowerStatus(status: *mut SystemPowerStatus) -> i32;
 }
 
+#[link(name = "pdh")]
+unsafe extern "system" {
+    fn PdhOpenQueryW(source: *const u16, user: usize, query: *mut isize) -> u32;
+    fn PdhAddEnglishCounterW(query: isize, path: *const u16, user: usize, counter: *mut isize) -> u32;
+    fn PdhCollectQueryData(query: isize) -> u32;
+    fn PdhGetRawCounterValue(counter: isize, kind: *mut u32, value: *mut RawCounter) -> u32;
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct RawCounter {
+    status: u32,
+    time: [u32; 2],
+    first: i64,
+    second: i64,
+    count: u32,
+}
+
+/// Performance counters, which need no admin rights. All but the last only ever grow.
+#[derive(Default)]
+struct Performance {
+    pages_out: Option<u64>,
+    /// Milliseconds the system disk was busy, bytes read, bytes written.
+    disk: Option<[u64; 3]>,
+    /// Highest processor speed the firmware allows right now, in percent.
+    limit: Option<f32>,
+}
+
+fn performance() -> Performance {
+    static QUERY: OnceLock<(isize, [isize; 5])> = OnceLock::new();
+    let (query, counters) = QUERY.get_or_init(|| {
+        let disk = format!(r"\LogicalDisk({})", system_drive());
+        let paths = [
+            r"\Memory\Pages Output/sec".to_string(),
+            format!(r"{disk}\% Idle Time"),
+            format!(r"{disk}\Disk Read Bytes/sec"),
+            format!(r"{disk}\Disk Write Bytes/sec"),
+            r"\Processor Information(_Total)\% Performance Limit".to_string(),
+        ];
+        let mut query = 0;
+        // SAFETY: the paths end with a zero, and every pointer outlives its call. A failed call leaves a zero handle.
+        unsafe {
+            PdhOpenQueryW(std::ptr::null(), 0, &mut query);
+            let counters = paths.map(|path| {
+                let path: Vec<u16> = path.encode_utf16().chain([0]).collect();
+                let mut counter = 0;
+                PdhAddEnglishCounterW(query, path.as_ptr(), 0, &mut counter);
+                counter
+            });
+            (query, counters)
+        }
+    });
+    // SAFETY: Windows checks the handles, and `RawCounter` has the layout it documents.
+    if unsafe { PdhCollectQueryData(*query) } != 0 {
+        return Performance::default();
+    }
+    let [pages, idle, read, written, limit] = counters.map(|counter| {
+        let mut raw = RawCounter::default();
+        let known = counter != 0 && unsafe { PdhGetRawCounterValue(counter, std::ptr::null_mut(), &mut raw) } == 0 && raw.status <= 1;
+        known.then_some(raw)
+    });
+    let total = |c: Option<RawCounter>| c.map(|c| c.first.max(0) as u64);
+    // Idle time comes with the time it was measured at, both in units of 100 nanoseconds.
+    let busy = idle.map(|c| c.second.saturating_sub(c.first).max(0) as u64 / 10_000);
+    Performance {
+        pages_out: total(pages).map(|p| p * 4096),
+        disk: busy.map(|b| [b, total(read).unwrap_or(0), total(written).unwrap_or(0)]),
+        limit: total(limit).filter(|l| (1..=100).contains(l)).map(|l| l as f32),
+    }
+}
+
+/// "C:"
+fn system_drive() -> String {
+    std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())
+}
+
 const BALANCED: &str = "381b4222-f694-41f0-9685-ff5bb260df2e";
 const POWER_SAVER: &str = "a1841308-3541-4fab-bc81-f71556f20b4a";
 
 pub(crate) fn facts() -> Facts {
     Facts {
+        clock_cap: performance().limit,
         power: power(),
         startup: startup(),
         gaps: vec![
-            "Windows does not report thermal throttling or swap traffic without admin rights.".into(),
+            "Windows does not report temperatures without admin rights.".into(),
             "Windows only reports network use for the whole machine, not per app.".into(),
         ],
         ..Default::default()
@@ -144,7 +221,9 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
 }
 
 pub(crate) fn counters() -> Counters {
-    Counters { disk_io: HashMap::new(), ..Default::default() }
+    let now = performance();
+    // The counter for pages coming in also counts programs being started, so only the way out is used.
+    Counters { swap_out: now.pages_out, disk_io: now.disk.map(|d| (system_drive(), d)).into_iter().collect(), ..Default::default() }
 }
 
 pub(crate) fn net_counters() -> Option<Vec<NetRaw>> {
@@ -159,8 +238,9 @@ pub(crate) fn ignore_mount(_: &Path) -> bool {
     false
 }
 
-pub(crate) fn device_name(name: &OsStr, _: &Path) -> String {
-    name.to_string_lossy().into_owned()
+/// "C:\\" is "C:" in the performance counters.
+pub(crate) fn device_name(_: &OsStr, mount: &Path) -> String {
+    mount.display().to_string().trim_end_matches('\\').to_string()
 }
 
 pub(crate) fn inodes_used(_: &Path) -> Option<f32> {

@@ -32,7 +32,7 @@ pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
     line(Some(snap.memory.total > 0), "Memory", format!("{} total", crate::fmt::mem(snap.memory.total)));
     let measured = |v: bool| if v { Some(true) } else { None };
     let or_not = |v: bool| if v { "measured" } else { "not reported by this system" }.to_string();
-    let swap = snap.memory.swap_in.is_some();
+    let swap = snap.memory.swap_out.is_some();
     line(measured(swap), "Swap traffic", or_not(swap));
     line(
         Some(snap.system_disk().is_some()),

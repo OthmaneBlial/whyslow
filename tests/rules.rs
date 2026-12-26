@@ -18,6 +18,10 @@ const CASES: &[(&str, Os, Break)] = &[
         s.memory.swap_out = Some(12e6);
         add_app(s, "Google Chrome", 6000, 12, 10.0);
     }),
+    ("swap-thrash", Os::Windows, |s| {
+        s.memory.available = GB;
+        (s.memory.swap_in, s.memory.swap_out) = (None, Some(30e6));
+    }),
     ("memory-full", Os::Linux, |s| s.memory.available = GB),
     ("memory-full", Os::Linux, |s| {
         s.memory.zram = true;
@@ -134,6 +138,13 @@ fn healthy_machines_get_no_complaints() {
     for os in [Os::Macos, Os::Linux, Os::Windows] {
         assert_eq!(ids(&run(&healthy(os))), Vec::<&str>::new(), "{os:?}");
     }
+}
+
+#[test]
+fn windows_writing_out_pages_is_fine_with_memory_to_spare() {
+    let mut s = healthy(Os::Windows);
+    (s.memory.swap_in, s.memory.swap_out) = (None, Some(30e6));
+    assert_eq!(ids(&run(&s)), Vec::<&str>::new());
 }
 
 #[test]

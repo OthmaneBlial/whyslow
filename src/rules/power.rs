@@ -28,7 +28,7 @@ pub const RULES: &[Rule] = &[
         id: "cpu-capped",
         title: "The processor isn't allowed to go fast",
         meaning: "Something tells your processor to stay far below its real speed. Common reasons are a weak or unofficial charger, a power profile, or firmware that got stuck after sleep.",
-        detects: "Linux only: the highest clock speed allowed is 70% or less of what the chip can do, while no power saver is active.",
+        detects: "Linux and Windows: the highest clock speed allowed is 70% or less of what the chip can do, while no power saver is active.",
         advice: "Use the original charger, check the power profile, then shut down completely (not restart) and start again.",
         roast: "You bought a sports car and something is holding the handbrake.",
         hides: &[],
@@ -144,7 +144,7 @@ fn capped(c: &Ctx) -> Option<Hit> {
                 &[
                     "Use the original charger, plugged in directly.",
                     "Shut down completely, wait ten seconds, and start again.",
-                    "Check for a frequency limit set by tools like TLP, auto-cpufreq or cpupower.",
+                    "Check for a limit set by you: TLP, auto-cpufreq or cpupower on Linux, \"Maximum processor state\" in the power plan on Windows.",
                 ],
             )),
     )

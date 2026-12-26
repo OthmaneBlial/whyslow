@@ -104,7 +104,9 @@ fn swap_thrash(c: &Ctx) -> Option<Hit> {
     }
     let (rate, stalled) = (m.swap_rate(), m.stalled.unwrap_or(0.0));
     let limit = c.cfg.thresholds.swap_mb_per_s * 1e6;
-    let measured = rate >= limit || (stalled >= 10.0 && m.swap_used > 0);
+    // Windows only tells what goes out, and some of that is the system tidying up while there is plenty of room.
+    let believable = m.swap_in.is_some() || m.used_pct() >= 80.0;
+    let measured = (rate >= limit && believable) || (stalled >= 10.0 && m.swap_used > 0);
     let inferred = m.swap_in.is_none() && m.used_pct() >= 90.0 && m.swap_used * 4 >= m.total;
     if !(measured || inferred) {
         return None;

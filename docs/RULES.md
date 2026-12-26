@@ -121,7 +121,7 @@ Something tells your processor to stay far below its real speed. Common reasons 
 
 **What to do.** Use the original charger, check the power profile, then shut down completely (not restart) and start again.
 
-**How whyslow can tell.** Linux only: the highest clock speed allowed is 70% or less of what the chip can do, while no power saver is active.
+**How whyslow can tell.** Linux and Windows: the highest clock speed allowed is 70% or less of what the chip can do, while no power saver is active.
 
 ## Power saving is on
 
@@ -171,7 +171,7 @@ So much is being read and written that other programs have to wait their turn fo
 
 **What to do.** Pause big copies, downloads or backups, or let them finish.
 
-**How whyslow can tell.** The system disk busy at least 80% of the time (Linux), 15% of processor time lost waiting for it (Linux), or traffic above thresholds.disk_mb_per_s (default 200 MB/s, or 40 MB/s on a spinning drive).
+**How whyslow can tell.** The system disk busy at least 80% of the time (Linux and Windows), 15% of processor time lost waiting for it (Linux), or traffic above thresholds.disk_mb_per_s (default 200 MB/s, or 40 MB/s on a spinning drive).
 
 ## Your system runs from a hard drive
 

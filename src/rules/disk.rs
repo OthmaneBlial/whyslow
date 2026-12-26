@@ -18,7 +18,7 @@ pub const RULES: &[Rule] = &[
         id: "disk-busy",
         title: "The disk can't keep up",
         meaning: "So much is being read and written that other programs have to wait their turn for the disk. Opening files and starting apps feels slow, even if the processor is idle.",
-        detects: "The system disk busy at least 80% of the time (Linux), 15% of processor time lost waiting for it (Linux), or traffic above thresholds.disk_mb_per_s (default 200 MB/s, or 40 MB/s on a spinning drive).",
+        detects: "The system disk busy at least 80% of the time (Linux and Windows), 15% of processor time lost waiting for it (Linux), or traffic above thresholds.disk_mb_per_s (default 200 MB/s, or 40 MB/s on a spinning drive).",
         advice: "Pause big copies, downloads or backups, or let them finish.",
         roast: "Your disk is working harder than anyone on your last video call.",
         hides: &["load-high"],
