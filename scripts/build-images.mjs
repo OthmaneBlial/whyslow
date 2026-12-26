@@ -22,7 +22,8 @@ writeFileSync("docs/favicon-32.png", await still("favicon", 32, 32));
 writeFileSync("docs/media/watch.webp", await still("watch", 1560, 1000, "webp"));
 
 const film = await openFormat("wide");
-await film.evaluate("render(1.93)");
+// A scene that appears nowhere else on the page.
+await film.evaluate("render(44.8)");
 writeFileSync("docs/media/poster.webp", await film.screenshot("webp", 80));
 await film.close();
 
