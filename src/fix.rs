@@ -1,6 +1,6 @@
 //! What a fix is, and what whyslow refuses to touch.
 //!
-//! Building a `Fix` never changes anything. Running one lives in `run.rs` and always asks first.
+//! Building a `Fix` never changes anything. Running one lives in `act.rs` and always asks first.
 
 use crate::apps::{App, Kind};
 use crate::fmt;

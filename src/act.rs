@@ -214,9 +214,10 @@ fn clear_caches(caches: &[Cache], st: &Style) -> Result<bool> {
     for c in caches {
         // The folder is looked up in the allowlist again. The path in the snapshot is only for display.
         let Some(dir) = fix::cache_dir(&c.id) else { continue };
+        let at_least = if c.partial { "at least " } else { "" };
         println!(
             "\n    {}  {}",
-            st.bold(Color::Cream, format!("{}, {}", fix::cache_label(&c.id), fmt::disk(c.bytes))),
+            st.bold(Color::Cream, format!("{}, {at_least}{}", fix::cache_label(&c.id), fmt::disk(c.bytes))),
             st.dim(dir.display().to_string())
         );
         if !confirm("Clear it?", st) {
