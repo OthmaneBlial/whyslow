@@ -69,6 +69,8 @@ def talk(arguments, answers, env):
             if mac and in_ci:
                 subprocess.call(["screencapture", "-x", "failure.png"])
             raise SystemExit(f"{output}\nIt did not quit when asked. Running now:\n{left}")
+    if answers and mac and in_ci:
+        subprocess.call(["screencapture", "-x", "failure.png"])
     assert not answers, f"{output}\nwhyslow never said {answers[0][0]!r}"
     return output
 
@@ -144,6 +146,7 @@ if in_ci:
         def log_message(self, *_):
             pass
 
+    http.server.ThreadingHTTPServer.request_queue_size = 64  # ten tabs knock at the same moment
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     pages = [f"http://tab{i}.localhost:{server.server_port}/" for i in range(10)]
@@ -161,7 +164,9 @@ if in_ci:
             continue
         profile = tempfile.mkdtemp()
         flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"] if name == "Chrome" else ["-no-remote", "-profile", profile]
-        command = ["open", "-a", "Safari", *[f"http://127.0.0.1:{server.server_port}/{i}" for i in range(10)]] if name == "Safari" else [*screen, path, *flags, *pages]
+        command = [*screen, path, *flags, *pages]
+        if name == "Safari":  # takes one page at a time
+            command = ["sh", "-c", 'for i in 0 1 2 3 4 5 6 7 8 9; do open -a Safari "$0/$i"; sleep 2; done', f"http://127.0.0.1:{server.server_port}"]
         loaded.clear()
         started = time.time()
         browser = subprocess.Popen(command, stderr=subprocess.DEVNULL)
