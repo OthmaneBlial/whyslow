@@ -142,3 +142,17 @@ fn completions_man_page_and_config_print() {
     assert!(whyslow(&["man"]).1.contains(".TH whyslow"));
     assert!(whyslow(&["config"]).1.contains("[thresholds]"));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_reader_that_leaves_early_is_not_an_error() {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(env!("CARGO_BIN_EXE_whyslow"))
+        .args(["--demo", "--json"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    assert_eq!(String::from_utf8_lossy(&child.wait_with_output().unwrap().stderr), "");
+}

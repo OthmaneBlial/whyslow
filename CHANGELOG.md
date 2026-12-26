@@ -9,6 +9,7 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 - Windows: quitting asks every window of an app to close, and says so at once when a program has none.
 - Windows: `svchost` and its relatives are called "Windows itself".
 - `--ai`: the answer can't contain terminal codes.
+- `whyslow doctor | head -1` and the like end quietly.
 
 ## [0.1.0] - 2026-12-26
 
