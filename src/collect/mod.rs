@@ -1,0 +1,396 @@
+//! Looks at the machine twice, a moment apart, and turns the difference into a `Snapshot`.
+//!
+//! Everything here is read-only and works without admin rights. Anything a platform
+//! will not tell us becomes a line in `Snapshot::gaps` instead of an error.
+
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod platform;
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod platform;
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod platform;
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+#[path = "other.rs"]
+mod platform;
+
+use crate::apps;
+use crate::snapshot::*;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use sysinfo::{CpuRefreshKind, DiskKind, Disks, MemoryRefreshKind, Networks, System};
+
+/// Traffic below this is not worth finding a culprit for.
+const NOTABLE_TRAFFIC: f64 = 500.0 * 1024.0;
+
+/// One process at one instant, with counters that only ever go up.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Raw {
+    pub pid: u32,
+    pub ppid: u32,
+    pub name: String,
+    pub exe: String,
+    pub script: Option<String>,
+    pub renderer: bool,
+    pub mem: u64,
+    /// Part of `mem` that is probably shared with sibling processes.
+    pub shared: u64,
+    pub cpu_time_s: f64,
+    pub age_s: u64,
+    pub read: u64,
+    pub written: u64,
+    pub state: State,
+    pub mine: bool,
+}
+
+/// Machine-wide counters that only ever go up. `None` when the platform has no such counter.
+#[derive(Debug, Clone, Default)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) struct Counters {
+    pub swap_in: Option<u64>,
+    pub swap_out: Option<u64>,
+    /// (time waiting for I/O, all CPU time), in ticks.
+    pub iowait: Option<(u64, u64)>,
+    /// Microseconds stalled on CPU, memory.
+    pub cpu_stall: Option<u64>,
+    pub mem_stall: Option<u64>,
+    pub throttle_ms: Option<u64>,
+    /// (periods, throttled periods) of our own cgroup.
+    pub cgroup: Option<(u64, u64)>,
+    /// Milliseconds with I/O in flight, by device name.
+    pub disk_busy_ms: HashMap<String, u64>,
+}
+
+/// Slow-changing facts, gathered before the measuring window so they do not disturb it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Facts {
+    pub thermal: Thermal,
+    pub power: Power,
+    pub pressure: Option<Pressure>,
+    pub compressed: Option<u64>,
+    pub clock_cap: Option<f32>,
+    pub container: Option<Container>,
+    pub startup: Vec<StartupItem>,
+    pub gaps: Vec<String>,
+}
+
+pub struct Options {
+    /// How long to watch counters.
+    pub window: Duration,
+    /// Measure the size of known caches even when the disk is not full.
+    pub caches: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { window: Duration::from_millis(1000), caches: false }
+    }
+}
+
+/// Keeps handles open so repeated snapshots (`--watch`) stay cheap.
+pub struct Collector {
+    sys: System,
+    disks: Disks,
+    nets: Networks,
+    facts: Facts,
+    facts_at: Instant,
+}
+
+impl Collector {
+    pub fn new() -> Self {
+        let facts = std::thread::spawn(platform::facts);
+        let mut sys = System::new().unwrap_or_else(|_| unreachable!("sysinfo supports every platform we compile for"));
+        sys.refresh_cpu_list(CpuRefreshKind::nothing().with_usage());
+        let disks = Disks::new_with_refreshed_list().unwrap_or_else(|_| Disks::new().expect("empty disk list"));
+        let nets = Networks::new_with_refreshed_list().unwrap_or_else(|_| Networks::new().expect("empty network list"));
+        Collector { sys, disks, nets, facts: facts.join().unwrap_or_default(), facts_at: Instant::now() }
+    }
+
+    pub fn snapshot(&mut self, opts: &Options) -> Snapshot {
+        if self.facts_at.elapsed() > Duration::from_secs(15) {
+            self.facts = platform::facts();
+            self.facts_at = Instant::now();
+        }
+        self.sys.refresh_cpu_usage();
+        self.disks.refresh(true);
+        self.nets.refresh(true);
+        let start = Instant::now();
+        let before = platform::processes(&mut self.sys);
+        let c0 = platform::counters();
+        let net0 = platform::net_counters();
+        std::thread::sleep(opts.window);
+        let after = platform::processes(&mut self.sys);
+        let window = start.elapsed().as_secs_f64();
+        let c1 = platform::counters();
+        let net1 = platform::net_counters();
+        self.sys.refresh_cpu_usage();
+        self.sys.refresh_memory_specifics(MemoryRefreshKind::everything());
+        self.disks.refresh(true);
+        self.nets.refresh(true);
+
+        let mut snap = Snapshot {
+            schema: SCHEMA,
+            taken_at: now(),
+            os: Os::current(),
+            os_name: System::long_os_version().unwrap_or_else(|_| std::env::consts::OS.into()),
+            cpu_brand: self.sys.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default(),
+            uptime_s: System::uptime().unwrap_or(0),
+            window_s: window,
+            thermal: self.facts.thermal.clone(),
+            power: self.facts.power.clone(),
+            startup: self.facts.startup.clone(),
+            container: self.facts.container.clone(),
+            gaps: self.facts.gaps.clone(),
+            ..Default::default()
+        };
+        snap.cpu = Cpu {
+            cores: self.sys.cpus().iter().map(|c| c.usage()).collect(),
+            total: self.sys.global_cpu_usage(),
+            load: System::load_average().ok().map(|l| [l.one, l.five, l.fifteen]).filter(|_| !cfg!(windows)),
+            iowait: delta_pair(c0.iowait, c1.iowait),
+            stalled: stall(c0.cpu_stall, c1.cpu_stall, window),
+            clock_cap: self.facts.clock_cap,
+        };
+        if let (Some(a), Some(b)) = (c0.throttle_ms, c1.throttle_ms) {
+            snap.thermal.throttled = Some((b.saturating_sub(a) as f64 / (window * 10.0)).min(100.0) as f32);
+        }
+        if let Some(c) = snap.container.as_mut() {
+            c.throttled = delta_pair(c0.cgroup.map(|(p, t)| (t, p)), c1.cgroup.map(|(p, t)| (t, p)));
+        }
+        snap.memory = Memory {
+            total: self.sys.total_memory(),
+            available: self.sys.available_memory(),
+            swap_total: self.sys.total_swap(),
+            swap_used: self.sys.used_swap(),
+            swap_in: rate(c0.swap_in, c1.swap_in, window),
+            swap_out: rate(c0.swap_out, c1.swap_out, window),
+            compressed: self.facts.compressed,
+            pressure: self.facts.pressure,
+            stalled: stall(c0.mem_stall, c1.mem_stall, window),
+        };
+        snap.disks = self.disk_list(window, &c0, &c1);
+        snap.network = self.network(window, net0, net1);
+        (snap.processes, snap.host_apps) = processes(before, after, window);
+        let low = snap.system_disk().is_some_and(|d| d.used_pct() > 85.0 || d.free < 20 * GB);
+        if opts.caches || low {
+            snap.caches = crate::fix::measure_caches(Duration::from_millis(700));
+        }
+        snap
+    }
+
+    fn disk_list(&self, window: f64, c0: &Counters, c1: &Counters) -> Vec<Disk> {
+        let home = home_dir().unwrap_or_default();
+        let system_mount = self
+            .disks
+            .iter()
+            .map(|d| d.mount_point())
+            .filter(|m| home.starts_with(m))
+            .max_by_key(|m| m.components().count())
+            .map(PathBuf::from);
+        let mut disks: Vec<Disk> = Vec::new();
+        for d in self.disks.iter() {
+            let mount = d.mount_point();
+            let is_system = Some(mount) == system_mount.as_deref();
+            if !is_system && (d.is_read_only() || d.total_space() < GB || platform::ignore_mount(mount)) {
+                continue;
+            }
+            let usage = d.usage();
+            let device = platform::device_name(d.name());
+            let busy = c0.disk_busy_ms.get(&device).zip(c1.disk_busy_ms.get(&device));
+            disks.push(Disk {
+                mount: mount.display().to_string(),
+                fs: d.file_system().to_string_lossy().into_owned(),
+                total: d.total_space(),
+                free: d.available_space(),
+                spinning: match d.kind() {
+                    DiskKind::HDD => Some(true),
+                    DiskKind::SSD => Some(false),
+                    DiskKind::Unknown(_) => None,
+                },
+                system: is_system,
+                read: usage.read_bytes as f64 / window,
+                write: usage.written_bytes as f64 / window,
+                busy: busy.map(|(a, b)| (b.saturating_sub(*a) as f64 / (window * 10.0)).min(100.0) as f32),
+                inodes_used: platform::inodes_used(mount),
+            });
+        }
+        disks.sort_by_key(|d| !d.system);
+        disks
+    }
+
+    fn network(&self, window: f64, before: Option<Vec<NetRaw>>, after: Option<Vec<NetRaw>>) -> Network {
+        // Virtual interfaces repeat traffic already counted on the real one.
+        let real = |n: &str| {
+            !["lo", "utun", "bridge", "docker", "veth", "br-", "virbr", "tun", "tap", "vmenet", "awdl", "llw"]
+                .iter()
+                .any(|p| n.starts_with(p))
+        };
+        let sum = |f: fn(&sysinfo::NetworkData) -> u64| {
+            self.nets.iter().filter(|(n, _)| real(&n.to_string_lossy())).map(|(_, d)| f(d)).sum::<u64>() as f64 / window
+        };
+        let mut net = Network { rx: sum(|d| d.received()), tx: sum(|d| d.transmitted()), procs: vec![] };
+        let counters = match (before, after) {
+            (Some(a), Some(b)) => Some((a, b, window)),
+            // Finding the culprit costs an extra second on some systems, so only do it when there is one.
+            _ if net.rx + net.tx > NOTABLE_TRAFFIC => platform::net_probe(),
+            _ => None,
+        };
+        if let Some((a, b, secs)) = counters {
+            net.procs = net_rates(a, b, secs);
+        }
+        net
+    }
+}
+
+impl Default for Collector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Bytes moved so far by one process.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct NetRaw {
+    pub pid: u32,
+    pub name: String,
+    pub rx: u64,
+    pub tx: u64,
+}
+
+fn net_rates(before: Vec<NetRaw>, after: Vec<NetRaw>, secs: f64) -> Vec<NetProc> {
+    let old: HashMap<u32, (u64, u64)> = before.into_iter().map(|n| (n.pid, (n.rx, n.tx))).collect();
+    let mut procs: Vec<NetProc> = after
+        .into_iter()
+        .filter_map(|n| {
+            // A process that appeared mid-window reports its lifetime total, which is not a rate.
+            let (rx, tx) = *old.get(&n.pid)?;
+            let p =
+                NetProc { pid: n.pid, name: n.name, rx: n.rx.saturating_sub(rx) as f64 / secs, tx: n.tx.saturating_sub(tx) as f64 / secs };
+            (p.rx + p.tx > 1024.0).then_some(p)
+        })
+        .collect();
+    procs.sort_by(|a, b| (b.rx + b.tx).total_cmp(&(a.rx + a.tx)));
+    procs.truncate(10);
+    procs
+}
+
+/// The processes, and the apps we are running inside.
+fn processes(before: Vec<Raw>, after: Vec<Raw>, window: f64) -> (Vec<Proc>, Vec<String>) {
+    let me = std::process::id();
+    let parent = after.iter().find(|r| r.pid == me).map(|r| r.ppid);
+    let old: HashMap<u32, Raw> = before.into_iter().map(|r| (r.pid, r)).collect();
+    let mut shared: HashMap<u32, u64> = HashMap::new();
+    let mut procs: Vec<Proc> = after
+        .into_iter()
+        .filter(|r| r.pid != me && r.ppid != me)
+        .map(|r| {
+            let prev = old.get(&r.pid).filter(|p| p.name == r.name && p.cpu_time_s <= r.cpu_time_s);
+            let cpu = match prev {
+                Some(p) => (r.cpu_time_s - p.cpu_time_s) / window * 100.0,
+                None => r.cpu_time_s.min(window) / window * 100.0,
+            };
+            shared.insert(r.pid, r.shared.min(r.mem));
+            Proc {
+                pid: r.pid,
+                ppid: r.ppid,
+                app: apps::app_name(&r.name, &r.exe, r.script.as_deref()),
+                name: if r.renderer && !r.name.contains('(') { format!("{} (Renderer)", r.name) } else { r.name },
+                exe: r.exe,
+                mem: r.mem,
+                cpu: cpu as f32,
+                cpu_time_s: r.cpu_time_s,
+                age_s: r.age_s,
+                read: prev.map_or(0.0, |p| r.read.saturating_sub(p.read) as f64 / window),
+                write: prev.map_or(0.0, |p| r.written.saturating_sub(p.written) as f64 / window),
+                state: r.state,
+                mine: r.mine,
+                growth: prev.filter(|_| window >= 4.0).map(|p| Growth { bytes: r.mem as i64 - p.mem as i64, over_s: window }),
+            }
+        })
+        .collect();
+    inherit_apps(&mut procs);
+    count_shared_memory_once(&mut procs, &shared);
+    procs.sort_by_key(|p| std::cmp::Reverse(p.mem));
+    let host_apps = parent.map(|p| ancestors(&procs, p)).unwrap_or_default();
+    (procs, host_apps)
+}
+
+fn ancestors(procs: &[Proc], mut pid: u32) -> Vec<String> {
+    let mut apps = vec![];
+    // Bounded, because parent links read at slightly different moments can form a loop.
+    for _ in 0..32 {
+        let Some(p) = procs.iter().find(|p| p.pid == pid) else { break };
+        apps.push(p.app.clone());
+        pid = p.ppid;
+    }
+    apps
+}
+
+/// A helper with its own name that lives in its parent's install folder belongs to that parent.
+fn inherit_apps(procs: &mut [Proc]) {
+    let parents: HashMap<u32, (String, String)> = procs.iter().map(|p| (p.pid, (p.exe.clone(), p.app.clone()))).collect();
+    for p in procs.iter_mut() {
+        if apps::is_public_name(&p.app) || apps::is_interpreter(&p.name) {
+            continue;
+        }
+        let Some((exe, app)) = parents.get(&p.ppid) else { continue };
+        let folder = |e: &str| e.rfind(['/', '\\']).map(|i| e[..i].to_string());
+        const SHARED: &[&str] = &["/bin", "/usr/bin", "/usr/local/bin", "/usr/sbin", "/sbin", "/usr/libexec", "/opt/homebrew/bin"];
+        if let (Some(theirs), Some(mine)) = (folder(exe), folder(&p.exe))
+            && theirs.len() > 1
+            && !SHARED.contains(&theirs.as_str())
+            && !theirs.to_lowercase().ends_with("system32")
+            && mine.starts_with(&theirs)
+        {
+            p.app = app.clone();
+        }
+    }
+}
+
+/// Forty browser processes share one copy of the browser. Count it for the biggest one only.
+fn count_shared_memory_once(procs: &mut [Proc], shared: &HashMap<u32, u64>) {
+    let mut biggest: HashMap<String, (u32, u64)> = HashMap::new();
+    for p in procs.iter() {
+        let e = biggest.entry(p.app.clone()).or_insert((p.pid, p.mem));
+        if p.mem > e.1 {
+            *e = (p.pid, p.mem);
+        }
+    }
+    for p in procs.iter_mut() {
+        if biggest[&p.app].0 != p.pid {
+            p.mem -= shared.get(&p.pid).copied().unwrap_or(0).min(p.mem);
+        }
+    }
+}
+
+fn rate(a: Option<u64>, b: Option<u64>, window: f64) -> Option<f64> {
+    Some(b?.saturating_sub(a?) as f64 / window)
+}
+
+/// Pressure counters are in microseconds: percent of the window spent stalled.
+fn stall(a: Option<u64>, b: Option<u64>, window: f64) -> Option<f32> {
+    Some((b?.saturating_sub(a?) as f64 / (window * 10_000.0)).min(100.0) as f32)
+}
+
+fn delta_pair(a: Option<(u64, u64)>, b: Option<(u64, u64)>) -> Option<f32> {
+    let ((part0, all0), (part1, all1)) = (a?, b?);
+    Some(pct(part1.saturating_sub(part0), all1.saturating_sub(all0)))
+}
+
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+pub fn home_dir() -> Option<PathBuf> {
+    std::env::home_dir().filter(|h| h.is_absolute())
+}
+
+/// Runs a read-only system tool in the C locale and returns what it printed.
+pub(crate) fn run(program: &str, args: &[&str]) -> Option<String> {
+    let out = Command::new(program).args(args).env("LC_ALL", "C").stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}

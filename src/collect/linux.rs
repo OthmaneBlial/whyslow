@@ -1,0 +1,302 @@
+//! Linux: everything comes from /proc and /sys, plus `ss` and `systemctl --user` when present.
+
+use super::{Counters, Facts, NetRaw, Raw, home_dir, run};
+use crate::apps;
+use crate::snapshot::*;
+use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::fs::read_to_string;
+use std::path::Path;
+use sysinfo::{Components, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
+
+pub(crate) fn facts() -> Facts {
+    let mut gaps = vec![];
+    if !Path::new("/proc/pressure/memory").exists() {
+        gaps.push("This kernel has no pressure stall information, so memory and CPU waits are estimated.".into());
+    }
+    if !Path::new("/sys/devices/system/cpu/cpu0/thermal_throttle").exists() {
+        gaps.push("This CPU does not report thermal throttling to Linux.".into());
+    }
+    let hottest_c = Components::new_with_refreshed_list()
+        .ok()
+        .and_then(|c| c.iter().filter_map(|c| c.temperature()).filter(|t| (1.0..150.0).contains(t)).max_by(f32::total_cmp));
+    Facts {
+        thermal: Thermal { hottest_c, ..Default::default() },
+        power: power(),
+        clock_cap: clock_cap(),
+        container: container(),
+        startup: startup(),
+        gaps,
+        ..Default::default()
+    }
+}
+
+fn read(path: impl AsRef<Path>) -> Option<String> {
+    read_to_string(path).ok().map(|s| s.trim().to_string())
+}
+
+fn number(path: impl AsRef<Path>) -> Option<u64> {
+    read(path)?.parse().ok()
+}
+
+fn power() -> Power {
+    let mut p = Power::default();
+    for supply in std::fs::read_dir("/sys/class/power_supply").into_iter().flatten().flatten().map(|e| e.path()) {
+        // Wireless mice and keyboards also show up here, with scope "Device".
+        if read(supply.join("type")).as_deref() != Some("Battery") || read(supply.join("scope")).as_deref() == Some("Device") {
+            continue;
+        }
+        p.battery = number(supply.join("capacity")).map(|c| c as f32);
+        p.on_battery = read(supply.join("status")).map(|s| s == "Discharging");
+    }
+    let policy = Path::new("/sys/devices/system/cpu/cpu0/cpufreq");
+    let driver = read(policy.join("scaling_driver")).unwrap_or_default();
+    let governor = read(policy.join("scaling_governor")).unwrap_or_default();
+    let preference = read(policy.join("energy_performance_preference")).unwrap_or_default();
+    let profile = read("/sys/firmware/acpi/platform_profile").unwrap_or_default();
+    if matches!(profile.as_str(), "low-power" | "quiet") {
+        p.profile = Some(format!("{profile} platform profile"));
+    } else if preference == "power" {
+        p.profile = Some("power-saver CPU preference".into());
+    } else if governor == "powersave" && !driver.contains("pstate") {
+        // With the pstate drivers "powersave" is the normal, fully dynamic mode.
+        p.profile = Some("powersave CPU governor".into());
+    }
+    p.saver = (!profile.is_empty() || !governor.is_empty()).then_some(p.profile.is_some());
+    p
+}
+
+/// The best core decides: laptops often cap only their efficiency cores.
+fn clock_cap() -> Option<f32> {
+    let cpus = std::fs::read_dir("/sys/devices/system/cpu").ok()?.flatten().map(|e| e.path().join("cpufreq"));
+    let caps = cpus.filter_map(|p| Some((number(p.join("scaling_max_freq"))?, number(p.join("cpuinfo_max_freq"))?)));
+    let (allowed, possible) = caps.fold((0, 0), |(a, b), (x, y)| (a.max(x), b.max(y)));
+    (possible > 0).then(|| pct(allowed, possible))
+}
+
+/// `cpu.max` exists at this path only when we are inside a container or a delegated slice.
+fn container() -> Option<Container> {
+    let cg = Path::new("/sys/fs/cgroup");
+    let cpu_limit = read(cg.join("cpu.max")).and_then(|m| {
+        let (quota, period) = m.split_once(' ')?;
+        Some(quota.parse::<f32>().ok()? / period.parse::<f32>().ok()?)
+    });
+    let mem_limit = number(cg.join("memory.max"));
+    (cpu_limit.is_some() || mem_limit.is_some()).then(|| Container {
+        cpu_limit,
+        mem_limit,
+        mem_used: number(cg.join("memory.current")),
+        throttled: None,
+    })
+}
+
+fn startup() -> Vec<StartupItem> {
+    let user = std::env::var_os("XDG_CONFIG_HOME")
+        .map(Into::into)
+        .or_else(|| home_dir().map(|h| h.join(".config")))
+        .map(|c: std::path::PathBuf| c.join("autostart"));
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let mut entries: HashMap<String, StartupItem> = HashMap::new();
+    // A user file with the same name replaces the system one, so read the user's folder last.
+    let dirs = [Some("/etc/xdg/autostart".into()), user];
+    for (mine, dir) in dirs.into_iter().enumerate().filter_map(|(i, d)| Some((i == 1, d?))) {
+        for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
+            let Some(file) = path.file_name().and_then(|f| f.to_str()).filter(|f| f.ends_with(".desktop")) else { continue };
+            match read(&path).and_then(|text| desktop_entry(&text, &desktop)) {
+                Some(name) => {
+                    let item = StartupItem { name, kind: StartupKind::Autostart, source: path.display().to_string(), mine };
+                    entries.insert(file.to_string(), item);
+                }
+                None => {
+                    entries.remove(file);
+                }
+            }
+        }
+    }
+    let mut items: Vec<StartupItem> = entries.into_values().collect();
+    let units = run("systemctl", &["--user", "list-unit-files", "--type=service", "--state=enabled", "--no-legend", "--plain"]);
+    items.extend(units.unwrap_or_default().lines().filter_map(|l| l.split_whitespace().next()).map(|unit| StartupItem {
+        name: unit.trim_end_matches(".service").to_string(),
+        kind: StartupKind::SystemdUser,
+        source: unit.to_string(),
+        mine: true,
+    }));
+    items.sort_by(|a, b| a.name.cmp(&b.name));
+    items
+}
+
+/// The app's name if this autostart entry is active on the current desktop.
+fn desktop_entry(text: &str, desktop: &str) -> Option<String> {
+    let main = text.split("\n[").next()?;
+    let get = |key: &str| main.lines().find_map(|l| l.strip_prefix(key)?.trim_start().strip_prefix('=').map(str::trim));
+    let listed = |v: &str| v.split(';').any(|d| !d.is_empty() && desktop.split(':').any(|c| c.eq_ignore_ascii_case(d)));
+    let off = get("Hidden") == Some("true")
+        || get("X-GNOME-Autostart-enabled") == Some("false")
+        || get("OnlyShowIn").is_some_and(|v| !listed(v))
+        || get("NotShowIn").is_some_and(listed);
+    if off { None } else { get("Name").map(str::to_string) }
+}
+
+pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
+    let what = ProcessRefreshKind::nothing()
+        .with_cpu()
+        .with_memory()
+        .with_disk_usage()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_cmd(UpdateKind::OnlyIfNotSet)
+        .without_tasks();
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
+    // SAFETY: getuid and sysconf cannot fail for these arguments.
+    let (me, page) = unsafe { (libc::getuid(), libc::sysconf(libc::_SC_PAGESIZE) as u64) };
+    sys.processes()
+        .values()
+        .filter(|p| p.thread_kind().is_none())
+        .map(|p| {
+            let pid = p.pid().as_u32();
+            let name = p.name().to_string_lossy().into_owned();
+            let cmd: Vec<String> = p.cmd().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+            let statm = read_to_string(format!("/proc/{pid}/statm")).unwrap_or_default();
+            let shared = statm.split(' ').nth(2).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0) * page;
+            let disk = p.disk_usage();
+            Raw {
+                pid,
+                ppid: p.parent().map_or(0, |p| p.as_u32()),
+                exe: p.exe().map(|e| e.display().to_string()).unwrap_or_default(),
+                script: apps::is_interpreter(&name).then(|| apps::script_name(&cmd)).flatten(),
+                renderer: cmd.iter().any(|a| a == "--type=renderer"),
+                name,
+                mem: p.memory(),
+                shared,
+                cpu_time_s: p.accumulated_cpu_time() as f64 / 1000.0,
+                age_s: p.run_time(),
+                read: disk.total_read_bytes,
+                written: disk.total_written_bytes,
+                state: match p.status() {
+                    ProcessStatus::Zombie => State::Zombie,
+                    ProcessStatus::UninterruptibleDiskSleep => State::Blocked,
+                    ProcessStatus::Stop => State::Stopped,
+                    _ => State::Normal,
+                },
+                mine: std::fs::metadata(format!("/proc/{pid}")).is_ok_and(|m| std::os::unix::fs::MetadataExt::uid(&m) == me),
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn counters() -> Counters {
+    let vmstat = read("/proc/vmstat").unwrap_or_default();
+    let page = 4096; // pswpin and pswpout count 4 KiB blocks on every architecture we build for.
+    let pages = |key: &str| vmstat.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<u64>().ok()).map(|n| n * page);
+    let throttle = std::fs::read_dir("/sys/devices/system/cpu").into_iter().flatten().flatten();
+    let throttle_ms = throttle.filter_map(|e| number(e.path().join("thermal_throttle/package_throttle_total_time_ms"))).max();
+    let cpu_stat = read("/sys/fs/cgroup/cpu.stat").unwrap_or_default();
+    let cg = |key: &str| cpu_stat.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<u64>().ok());
+    let diskstats = read("/proc/diskstats").unwrap_or_default();
+    Counters {
+        swap_in: pages("pswpin "),
+        swap_out: pages("pswpout "),
+        iowait: read("/proc/stat").and_then(|s| parse_iowait(&s)),
+        cpu_stall: read("/proc/pressure/cpu").and_then(|t| parse_stall(&t)),
+        mem_stall: read("/proc/pressure/memory").and_then(|t| parse_stall(&t)),
+        throttle_ms,
+        cgroup: cg("nr_periods ").zip(cg("nr_throttled ")),
+        disk_busy_ms: diskstats
+            .lines()
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split_whitespace().collect();
+                Some((f.get(2)?.to_string(), f.get(12)?.parse().ok()?))
+            })
+            .collect(),
+    }
+}
+
+/// First line of /proc/stat: user nice system idle iowait irq softirq steal...
+fn parse_iowait(stat: &str) -> Option<(u64, u64)> {
+    let ticks: Vec<u64> = stat.lines().next()?.split_whitespace().skip(1).take(8).filter_map(|t| t.parse().ok()).collect();
+    Some((*ticks.get(4)?, ticks.iter().sum()))
+}
+
+/// "some avg10=0.00 avg60=0.00 avg300=0.00 total=12345", total in microseconds.
+fn parse_stall(text: &str) -> Option<u64> {
+    text.lines().find(|l| l.starts_with("some"))?.rsplit("total=").next()?.trim().parse().ok()
+}
+
+/// `ss` shows byte counters for our own TCP connections without root.
+pub(crate) fn net_counters() -> Option<Vec<NetRaw>> {
+    run("ss", &["-tinpH", "state", "established"]).map(|o| parse_ss(&o))
+}
+
+pub(crate) fn net_probe() -> Option<(Vec<NetRaw>, Vec<NetRaw>, f64)> {
+    None
+}
+
+fn parse_ss(out: &str) -> Vec<NetRaw> {
+    let mut procs: HashMap<u32, NetRaw> = HashMap::new();
+    let mut owner: Option<(u32, String)> = None;
+    for line in out.lines() {
+        if !line.starts_with(char::is_whitespace) {
+            owner = line.split_once("users:((\"").and_then(|(_, rest)| {
+                let (name, rest) = rest.split_once('"')?;
+                let pid = rest.split_once("pid=")?.1.split(',').next()?.parse().ok()?;
+                Some((pid, name.to_string()))
+            });
+        }
+        let Some((pid, name)) = &owner else { continue };
+        let field = |key: &str| line.split_whitespace().find_map(|w| w.strip_prefix(key)?.parse::<u64>().ok()).unwrap_or(0);
+        let entry = procs.entry(*pid).or_insert_with(|| NetRaw { pid: *pid, name: name.clone(), ..Default::default() });
+        entry.rx += field("bytes_received:");
+        entry.tx += field("bytes_sent:");
+    }
+    procs.into_values().collect()
+}
+
+pub(crate) fn ignore_mount(mount: &Path) -> bool {
+    ["/boot", "/snap", "/var/lib/docker", "/run", "/etc", "/proc", "/sys", "/dev"].iter().any(|p| mount.starts_with(p))
+}
+
+/// "/dev/mapper/root" and "/dev/disk/by-uuid/..." are links to the name used in /proc/diskstats.
+pub(crate) fn device_name(name: &OsStr) -> String {
+    let path = std::fs::canonicalize(name).unwrap_or_else(|_| name.into());
+    path.file_name().unwrap_or(name).to_string_lossy().into_owned()
+}
+
+pub(crate) fn inodes_used(mount: &Path) -> Option<f32> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(mount.as_os_str().as_bytes()).ok()?;
+    let mut vfs = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
+    // SAFETY: `path` is a valid C string and `vfs` is large enough for the result.
+    if unsafe { libc::statvfs(path.as_ptr(), vfs.as_mut_ptr()) } != 0 {
+        return None;
+    }
+    let vfs = unsafe { vfs.assume_init() };
+    #[allow(clippy::unnecessary_cast)] // fsfilcnt_t is 32 bits on some targets
+    let (all, free) = (vfs.f_files as u64, vfs.f_ffree as u64);
+    (all > 0).then(|| pct(all.saturating_sub(free), all))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_proc_files() {
+        assert_eq!(parse_iowait("cpu  10 0 10 60 20 0 0 0 0 0\ncpu0 1 1 1"), Some((20, 100)));
+        assert_eq!(parse_stall("some avg10=1.00 avg60=0.10 avg300=0.00 total=4242\nfull avg10=0 total=1"), Some(4242));
+    }
+
+    #[test]
+    fn reads_ss() {
+        let out = "0 0 10.0.0.2:51 1.1.1.1:443 users:((\"firefox\",pid=42,fd=9))\n\t cubic bytes_sent:100 bytes_acked:90 bytes_received:5000 segs\n0 0 10.0.0.2:52 1.1.1.1:443\n\t cubic bytes_sent:7 bytes_received:7\n";
+        let n = parse_ss(out);
+        assert_eq!((n.len(), n[0].pid, n[0].rx, n[0].tx), (1, 42, 5000, 100));
+    }
+
+    #[test]
+    fn respects_autostart_rules() {
+        let entry = "[Desktop Entry]\nName=Slack\nExec=slack\n[Desktop Action x]\nHidden=true\n";
+        assert_eq!(desktop_entry(entry, "GNOME").as_deref(), Some("Slack"));
+        assert_eq!(desktop_entry("[Desktop Entry]\nName=A\nHidden=true\n", "GNOME"), None);
+        assert_eq!(desktop_entry("[Desktop Entry]\nName=A\nOnlyShowIn=KDE;\n", "ubuntu:GNOME"), None);
+        assert_eq!(desktop_entry("[Desktop Entry]\nName=A\nOnlyShowIn=GNOME;\n", "ubuntu:GNOME").as_deref(), Some("A"));
+    }
+}

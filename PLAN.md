@@ -4,9 +4,9 @@ Started 2026-12-26 13:09 CET. Minimum 8 hours of work. Everything lands on `main
 
 ## Milestones
 
-- [ ] **M0 Setup**: repo, PLAN, DECISIONS, licence, CI skeleton
-- [ ] **M1 Collector**: CPU, load, thermal, RAM/swap, disk, I/O wait, processes, app grouping, startup, power, network
-- [ ] **M2 Rules**: 20+ declarative rules, fixtures, unit tests
+- [x] **M0 Setup**: repo, PLAN, DECISIONS, licence, CI skeleton
+- [x] **M1 Collector**: CPU, load, thermal, RAM/swap, disk, I/O wait, processes, app grouping, startup, power, network
+- [x] **M2 Rules**: 20+ declarative rules, fixtures, unit tests
 - [ ] **M3 Output**: colour report, `--plain`, `--json`, `--watch`, `--explain`, `--share`, `--card`
 - [ ] **M4 Fixes**: confirm-first quit/kill, allowlisted caches, startup items, `--dry-run`
 - [ ] **M5 `--ai`**: anonymised payload shown first, user-configured endpoint

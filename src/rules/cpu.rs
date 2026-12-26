@@ -1,0 +1,216 @@
+use super::{Ctx, Hit, Rule, Severity::*};
+use crate::apps::Kind;
+use crate::fix::{self, Fix};
+use crate::fmt;
+use crate::snapshot::*;
+
+pub const RULES: &[Rule] = &[
+    Rule {
+        id: "build-running",
+        title: "Your computer is compiling",
+        meaning: "A code build is running. Compilers use every processor core they can get, which is good for the build and bad for everything else. This ends by itself.",
+        detects: "Compilers and build tools (cargo, rustc, clang, make, gradle, tsc, webpack...) together using 1.5 CPU cores or more.",
+        advice: "Wait, get a coffee, or give the build fewer cores (for example `cargo build -j 4`).",
+        hides: &["cpu-saturated", "load-high"],
+        check: build_running,
+    },
+    Rule {
+        id: "runaway-process",
+        title: "A program is stuck at full speed",
+        meaning: "This program has kept a processor core fully busy for most of its life. Programs that work normally take breaks. This one is probably stuck in a loop, wasting power and making heat.",
+        detects: "A single process above 90% of a core now, that also averaged more than 60% of a core over at least 10 minutes of life. Builds, virtual machines and system services have their own rules.",
+        advice: "Restart the program. If you do not recognise it, look up its name before you quit it.",
+        hides: &["cpu-hog", "single-core-limit"],
+        check: runaway,
+    },
+    Rule {
+        id: "cpu-hog",
+        title: "One app takes most of the processor",
+        meaning: "A single app is doing so much work that others have to queue for their turn.",
+        detects: "One app, with all its helpers, using at least 40% of the whole processor.",
+        advice: "If you asked for that work (an export, a game, a video call), let it finish. Otherwise quit the app.",
+        hides: &["cpu-saturated", "load-high"],
+        check: cpu_hog,
+    },
+    Rule {
+        id: "cpu-saturated",
+        title: "The processor is maxed out",
+        meaning: "Many programs want the processor at the same moment and there is not enough to go around. Every click has to wait in line.",
+        detects: "The whole processor above thresholds.cpu_percent (default 85%) with no single app responsible for most of it.",
+        advice: "Quit a few of the busiest apps in the evidence.",
+        hides: &["load-high"],
+        check: cpu_saturated,
+    },
+    Rule {
+        id: "single-core-limit",
+        title: "One app is waiting for one core",
+        meaning: "Most of your processor is idle, but this program can only use one core at a time and that core is full. A task manager says \"12% busy\" while the app cannot go any faster.",
+        detects: "One process between 90% and 115% of a core while the whole processor is under half busy, on a machine with 4 or more cores.",
+        advice: "Nothing is broken. Check whether the app has a setting for threads or workers, or a lighter mode.",
+        hides: &[],
+        check: single_core,
+    },
+    Rule {
+        id: "load-high",
+        title: "Programs are queueing up",
+        meaning: "Far more programs want to run than your processor has cores, although the processor itself is not that busy. They are usually waiting for a slow disk or network drive.",
+        detects: "Linux only: a 1 minute load average of at least twice the number of cores while the processor is under 70% busy.",
+        advice: "Look for a failing disk, a full disk, or a network share that went away.",
+        hides: &[],
+        check: load_high,
+    },
+    Rule {
+        id: "compositor-busy",
+        title: "Drawing the screen is hard work",
+        meaning: "The part of the system that draws windows is busy. Many open windows, high-resolution external screens, animated wallpapers and one constantly redrawing app can all cause it.",
+        detects: "The window manager (WindowServer, GNOME Shell, KWin, Xorg, dwm.exe...) above 60% of a core.",
+        advice: "Close or minimise windows, turn on \"Reduce transparency\" and \"Reduce motion\", and try unplugging an external screen.",
+        hides: &[],
+        check: compositor,
+    },
+];
+
+/// Kinds of apps whose CPU use is explained better by another rule.
+fn has_own_rule(kind: Kind) -> bool {
+    !matches!(kind, Kind::Other | Kind::Browser)
+}
+
+fn build_running(c: &Ctx) -> Option<Hit> {
+    let app = c.kind(Kind::Build).next().filter(|a| a.cpu >= 150.0)?;
+    let mut tools: Vec<String> = vec![];
+    for p in &app.procs {
+        if p.cpu >= 5.0 && !tools.contains(&p.name) {
+            tools.push(p.name.clone());
+        }
+    }
+    tools.truncate(4);
+    let share = app.cpu / c.snap.cores() as f32;
+    Some(
+        Hit::new(
+            if share >= 60.0 { High } else { Medium },
+            95,
+            format!("You're not slow, you're compiling: a code build uses {}", fmt::cores(app.cpu)),
+        )
+        .app(app)
+        .proof(format!("{} build processes: {}", app.procs.len(), fmt::list(&tools)))
+        .proof(format!("{share:.0}% of all processor power"))
+        .fix(fix::lower_priority(app, c.snap))
+        .fix(Fix::guide(
+            "Give the build fewer cores",
+            "leaves room for everything else",
+            &["For example: cargo build -j 4, make -j4, or ninja -j 4."],
+        )),
+    )
+}
+
+fn runaway(c: &Ctx) -> Option<Hit> {
+    let average = |p: &Proc| p.cpu_time_s / p.age_s.max(1) as f64 * 100.0;
+    let (app, p) = c
+        .apps
+        .iter()
+        .filter(|a| !has_own_rule(a.kind))
+        .flat_map(|a| a.procs.iter().map(move |p| (a, p)))
+        .filter(|(_, p)| p.cpu >= 90.0 && p.age_s >= 600 && average(p) >= 60.0)
+        .max_by(|a, b| a.1.cpu.total_cmp(&b.1.cpu))?;
+    let age = fmt::duration(p.age_s);
+    Some(
+        Hit::new(
+            if p.cpu >= 200.0 { High } else { Medium },
+            80,
+            format!("{} has been burning {} for {age}", fmt::capital(app.name), fmt::cores(p.cpu)),
+        )
+        .app(app)
+        .proof(format!("{} (pid {}) averaged {:.0}% of a core since it started {age} ago", p.name, p.pid, average(p)))
+        .fix(c.quit(app)),
+    )
+}
+
+fn cpu_hog(c: &Ctx) -> Option<Hit> {
+    let app = c.busiest().filter(|a| !has_own_rule(a.kind))?;
+    let share = app.cpu / c.snap.cores() as f32;
+    if share < 40.0 {
+        return None;
+    }
+    let maxed = c.snap.cpu.total as f64 >= c.cfg.thresholds.cpu_percent;
+    let busiest = app.procs.iter().max_by(|a, b| a.cpu.total_cmp(&b.cpu))?;
+    Some(
+        Hit::new(
+            if maxed { High } else { Medium },
+            85,
+            format!("{} uses {} of your {} cores", fmt::capital(app.name), fmt::cores(app.cpu).replace(" cores", ""), c.snap.cores()),
+        )
+        .app(app)
+        .proof(format!("The whole processor is {:.0}% busy", c.snap.cpu.total))
+        .proof(format!("Busiest process: {} (pid {}) at {}", busiest.name, busiest.pid, fmt::cores(busiest.cpu)))
+        .fix(c.quit(app)),
+    )
+}
+
+fn cpu_saturated(c: &Ctx) -> Option<Hit> {
+    let total = c.snap.cpu.total;
+    if (total as f64) < c.cfg.thresholds.cpu_percent {
+        return None;
+    }
+    let capacity = c.snap.cores() as f32 * 100.0;
+    let top = c.busiest()?;
+    if top.cpu >= total / 100.0 * capacity * 0.6 {
+        return None;
+    }
+    Some(
+        Hit::new(if total >= 95.0 { Critical } else { High }, 85, format!("The processor is {total:.0}% busy with many things at once"))
+            .proof(format!("Busiest: {}", c.busiest_apps(4)))
+            .proof_if(c.snap.cpu.load.map(|l| format!("{:.0} programs want to run on {} cores (load average)", l[0], c.snap.cores())))
+            .proof_if(c.snap.cpu.stalled.filter(|s| *s >= 5.0).map(|s| format!("Programs waited for a free core {s:.0}% of the time")))
+            .fix(c.apps.iter().filter(|a| a.cpu >= 50.0).find_map(|a| c.quit(a))),
+    )
+}
+
+fn single_core(c: &Ctx) -> Option<Hit> {
+    let cores = c.snap.cores();
+    if cores < 4 || c.snap.cpu.total >= 50.0 {
+        return None;
+    }
+    let (app, p) = c
+        .apps
+        .iter()
+        .filter(|a| !has_own_rule(a.kind))
+        .flat_map(|a| a.procs.iter().map(move |p| (a, p)))
+        .filter(|(_, p)| (90.0..115.0).contains(&p.cpu))
+        .max_by(|a, b| a.1.cpu.total_cmp(&b.1.cpu))?;
+    Some(
+        Hit::new(Low, 65, format!("{} can only use one core, and that one is full", fmt::capital(app.name)))
+            .app(app)
+            .proof(format!("{} (pid {}) sits at {:.0}% of one core", p.name, p.pid, p.cpu.min(100.0)))
+            .proof(format!("The other {} cores are mostly idle ({:.0}% busy overall)", cores - 1, c.snap.cpu.total)),
+    )
+}
+
+fn load_high(c: &Ctx) -> Option<Hit> {
+    let load = c.snap.cpu.load?[0];
+    let cores = c.snap.cores() as f64;
+    if c.snap.os != Os::Linux || load < cores * 2.0 || c.snap.cpu.total >= 70.0 {
+        return None;
+    }
+    Some(
+        Hit::new(Medium, 60, format!("{load:.0} programs are queueing for {cores:.0} cores that aren't even busy"))
+            .proof(format!("Load average {load:.1}, processor only {:.0}% busy", c.snap.cpu.total))
+            .proof_if(c.snap.cpu.iowait.filter(|w| *w >= 2.0).map(|w| format!("{w:.0}% of the time was spent waiting for the disk"))),
+    )
+}
+
+fn compositor(c: &Ctx) -> Option<Hit> {
+    let app = c.kind(Kind::Compositor).max_by(|a, b| a.cpu.total_cmp(&b.cpu)).filter(|a| a.cpu >= 60.0)?;
+    let name = app.procs.iter().max_by(|a, b| a.cpu.total_cmp(&b.cpu)).map(|p| p.name.as_str())?;
+    let mut steps = vec!["Close or minimise windows you don't need, especially ones with animations or video."];
+    steps.push(match c.snap.os {
+        Os::Macos => "System Settings > Accessibility > Display: turn on Reduce transparency.",
+        Os::Windows => "Settings > Personalization > Colors: turn off Transparency effects.",
+        Os::Linux => "Turn off desktop effects and extensions you don't need.",
+    });
+    Some(
+        Hit::new(if app.cpu >= 100.0 { Medium } else { Low }, 70, format!("Drawing your windows takes {}", fmt::cores(app.cpu)))
+            .app(app)
+            .proof(format!("{name} is at {:.0}% of a core", app.cpu))
+            .fix(Fix::guide("Lighten the screen work", "smoother scrolling and window switching", &steps)),
+    )
+}

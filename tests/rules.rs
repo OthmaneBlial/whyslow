@@ -1,0 +1,210 @@
+//! Every rule must stay quiet on a healthy machine and speak up on a machine with its problem.
+
+use whyslow::apps::app_name;
+use whyslow::config::Config;
+use whyslow::demo::{add, add_app, healthy, rested, tired};
+use whyslow::fix::Action;
+use whyslow::rules::{self, Cause, Severity, diagnose};
+use whyslow::snapshot::*;
+
+type Break = fn(&mut Snapshot);
+
+/// Rule id, operating system, and what breaks the healthy machine.
+const CASES: &[(&str, Os, Break)] = &[
+    ("swap-thrash", Os::Macos, |s| {
+        s.memory.available = GB;
+        s.memory.swap_used = 3 * GB;
+        s.memory.swap_in = Some(30e6);
+        s.memory.swap_out = Some(12e6);
+        add_app(s, "Google Chrome", 6000, 12, 10.0);
+    }),
+    ("memory-full", Os::Linux, |s| s.memory.available = GB),
+    ("memory-hog", Os::Linux, |s| {
+        add(s, "blender", "/opt/blender/blender", 7000, 5.0);
+    }),
+    ("swap-parked", Os::Macos, |s| s.memory.swap_used = 7 * GB),
+    ("leak-suspect", Os::Linux, |s| {
+        s.window_s = 5.0;
+        add(s, "leaky", "/opt/leaky", 900, 5.0).growth = Some(Growth { bytes: 40 * MB as i64, over_s: 5.0 });
+    }),
+    ("browser-bloat", Os::Macos, |s| add_app(s, "Google Chrome", 5200, 60, 10.0)),
+    ("electron-pile", Os::Macos, |s| ["Slack", "Discord", "Notion", "Figma"].iter().for_each(|a| add_app(s, a, 600, 3, 1.0))),
+    ("code-intelligence", Os::Linux, |s| {
+        add(s, "rust-analyzer", "/usr/bin/rust-analyzer", 4200, 10.0);
+    }),
+    ("vm-overhead", Os::Macos, |s| {
+        add(s, "com.docker.virtualization", "/Applications/Docker.app/Contents/MacOS/com.docker.virtualization", 2000, 210.0);
+    }),
+    ("build-running", Os::Linux, |s| (0..6).for_each(|_| add(s, "rustc", "/usr/bin/rustc", 300, 98.0).age_s = 9)),
+    ("runaway-process", Os::Linux, |s| {
+        let p = add(s, "node", "/usr/bin/node", 200, 99.0);
+        (p.age_s, p.cpu_time_s) = (7200, 6900.0);
+    }),
+    ("cpu-hog", Os::Linux, |s| {
+        s.cpu.total = 55.0;
+        add(s, "ffmpeg", "/usr/bin/ffmpeg", 400, 420.0);
+    }),
+    ("cpu-saturated", Os::Windows, |s| {
+        s.cpu.total = 97.0;
+        for name in ["game.exe", "obs64.exe", "encoder.exe", "discord.exe"] {
+            add(s, name, r"C:\Apps\x.exe", 300, 190.0);
+        }
+    }),
+    ("single-core-limit", Os::Linux, |s| {
+        s.cpu.total = 13.0;
+        add(s, "gimp", "/usr/bin/gimp", 400, 99.0);
+    }),
+    ("load-high", Os::Linux, |s| s.cpu.load = Some([31.0, 20.0, 9.0])),
+    ("compositor-busy", Os::Macos, |s| {
+        add(s, "WindowServer", "/System/Library/WindowServer", 300, 120.0).mine = false;
+    }),
+    ("indexer-running", Os::Macos, |s| {
+        add(s, "mds_stores", "/System/Library/mds_stores", 200, 130.0).mine = false;
+    }),
+    ("antivirus-scan", Os::Windows, |s| {
+        add(s, "MsMpEng.exe", r"C:\ProgramData\MsMpEng.exe", 300, 160.0).mine = false;
+    }),
+    ("backup-running", Os::Linux, |s| add(s, "restic", "/usr/bin/restic", 200, 30.0).read = 90e6),
+    ("cloud-sync", Os::Macos, |s| add_app(s, "Dropbox", 500, 0, 240.0)),
+    ("photo-analysis", Os::Macos, |s| {
+        add(s, "photoanalysisd", "/System/Library/photoanalysisd", 300, 95.0);
+    }),
+    ("software-update", Os::Linux, |s| {
+        add(s, "unattended-upgr", "/usr/bin/python3", 200, 99.0).mine = false;
+    }),
+    ("disk-full", Os::Macos, |s| s.disks[0].free = 20_000_000_000),
+    ("disk-busy", Os::Linux, |s| s.cpu.iowait = Some(35.0)),
+    ("spinning-disk", Os::Windows, |s| s.disks[0].spinning = Some(true)),
+    ("inodes-full", Os::Linux, |s| s.disks[0].inodes_used = Some(99.5)),
+    ("stuck-io", Os::Linux, |s| (0..4).for_each(|_| add(s, "cp", "/bin/cp", 1, 0.0).state = State::Blocked)),
+    ("thermal-throttle", Os::Macos, |s| s.thermal.level = Some(2)),
+    ("container-limits", Os::Linux, |s| {
+        s.container = Some(Container { cpu_limit: Some(0.5), throttled: Some(80.0), ..Default::default() });
+    }),
+    ("cpu-capped", Os::Linux, |s| s.cpu.clock_cap = Some(22.0)),
+    ("power-saver", Os::Linux, |s| s.power.saver = Some(true)),
+    ("low-battery", Os::Macos, |s| (s.power.on_battery, s.power.battery) = (Some(true), Some(6.0))),
+    ("network-hog", Os::Linux, |s| {
+        s.network.tx = 9e6;
+        let pid = add(s, "qbittorrent", "/usr/bin/qbittorrent", 200, 5.0).pid;
+        s.network.procs = vec![NetProc { pid, name: "qbittorrent".into(), rx: 0.0, tx: 8.8e6 }];
+    }),
+    ("startup-bloat", Os::Macos, |s| s.startup = vec![StartupItem { mine: true, ..Default::default() }; 18]),
+    ("zombies", Os::Linux, |s| (0..30).for_each(|_| add(s, "defunct", "", 0, 0.0).state = State::Zombie)),
+    ("long-uptime", Os::Linux, |s| s.uptime_s = 40 * 86_400),
+];
+
+fn run(s: &Snapshot) -> Vec<Cause> {
+    diagnose(s, &Config::default())
+}
+
+fn ids(causes: &[Cause]) -> Vec<&str> {
+    causes.iter().map(|c| c.id).collect()
+}
+
+#[test]
+fn healthy_machines_get_no_complaints() {
+    for os in [Os::Macos, Os::Linux, Os::Windows] {
+        assert_eq!(ids(&run(&healthy(os))), Vec::<&str>::new(), "{os:?}");
+    }
+}
+
+#[test]
+fn every_rule_finds_its_problem() {
+    for (id, os, break_it) in CASES {
+        let mut s = healthy(*os);
+        break_it(&mut s);
+        let causes = run(&s);
+        let cause = causes.iter().find(|c| c.id == *id).unwrap_or_else(|| panic!("{id} did not fire, got {:?}", ids(&causes)));
+        assert!(!cause.evidence.is_empty(), "{id} has no evidence");
+        assert!((40..=99).contains(&cause.confidence), "{id} confidence {}", cause.confidence);
+        assert!(!cause.headline.ends_with('.'), "{id}: headlines are joined into a sentence");
+        assert_eq!(causes[0].id, *id, "{id} should be the top cause of its own problem, got {:?}", ids(&causes));
+    }
+}
+
+#[test]
+fn every_rule_has_a_case_and_an_explanation() {
+    let mut seen = vec![];
+    for rule in rules::all() {
+        assert!(CASES.iter().any(|(id, ..)| *id == rule.id), "{} has no test case", rule.id);
+        assert!(!seen.contains(&rule.id), "duplicate id {}", rule.id);
+        seen.push(rule.id);
+        for text in [rule.meaning, rule.detects, rule.advice] {
+            assert!(text.ends_with('.') || text.ends_with('`') || text.ends_with(')'), "{}: {text}", rule.id);
+        }
+        for hidden in rule.hides {
+            assert!(rules::find(hidden).is_some(), "{} hides unknown rule {hidden}", rule.id);
+        }
+    }
+    assert!(seen.len() >= 20);
+}
+
+#[test]
+fn the_demo_laptop_has_three_big_problems() {
+    let causes = run(&tired());
+    assert_eq!(ids(&causes)[..3], ["swap-thrash", "disk-full", "vm-overhead"]);
+    assert_eq!(causes[0].severity, Severity::Critical);
+    assert!(causes[0].headline.contains("6.2 GB") && causes[0].headline.contains("3.1 GB"), "{}", causes[0].headline);
+    let after = run(&rested());
+    assert!(after.iter().all(|c| c.severity <= Severity::Medium), "{:?}", ids(&after));
+}
+
+#[test]
+fn vague_rules_step_aside_for_specific_ones() {
+    let mut s = healthy(Os::Macos);
+    add_app(&mut s, "Google Chrome", 9000, 60, 10.0);
+    let found = run(&s);
+    assert_eq!(ids(&found), ["browser-bloat"], "memory-hog repeats the same news");
+}
+
+#[test]
+fn system_processes_are_never_offered_for_quitting() {
+    for (name, exe, app_mine) in [
+        ("WindowServer", "/System/Library/PrivateFrameworks/SkyLight.framework/WindowServer", false),
+        ("mds_stores", "/System/Library/Frameworks/mds_stores", true),
+        ("explorer.exe", r"C:\Windows\explorer.exe", true),
+        ("systemd", "/usr/lib/systemd/systemd", true),
+        ("coreaudiod", "/usr/sbin/coreaudiod", true),
+        ("postgres", "/usr/lib/postgresql/postgres", false),
+    ] {
+        let mut s = healthy(Os::Linux);
+        s.cpu.total = 90.0;
+        let p = add(&mut s, name, exe, 12_000, 700.0);
+        p.mine = app_mine;
+        (p.age_s, p.cpu_time_s) = (7200, 7000.0);
+        let quits =
+            run(&s).into_iter().filter_map(|c| c.fix).any(|f| matches!(f.action, Action::Quit { .. } | Action::LowerPriority { .. }));
+        assert!(!quits, "{name} must be left alone");
+    }
+}
+
+#[test]
+fn the_terminal_we_run_in_is_never_offered_for_quitting() {
+    let mut s = healthy(Os::Macos);
+    add_app(&mut s, "Warp", 9000, 0, 10.0);
+    assert!(run(&s).iter().any(|c| matches!(c.fix.as_ref().map(|f| &f.action), Some(Action::Quit { .. }))));
+    s.host_apps = vec![app_name("Warp", "", None)];
+    assert!(!run(&s).iter().any(|c| matches!(c.fix.as_ref().map(|f| &f.action), Some(Action::Quit { .. }))));
+}
+
+#[test]
+fn ignore_lists_and_thresholds_work() {
+    let mut cfg = Config::default();
+    cfg.ignore.apps = vec!["chrome".into()];
+    cfg.ignore.rules = vec!["disk-full".into()];
+    let causes = diagnose(&tired(), &cfg);
+    assert!(causes.iter().all(|c| c.id != "disk-full" && c.app.as_deref() != Some("Chrome")));
+    cfg.thresholds.disk_percent = 40.0;
+    cfg.ignore.rules.clear();
+    assert!(diagnose(&healthy(Os::Linux), &cfg).iter().any(|c| c.id == "disk-full"));
+}
+
+#[test]
+fn snapshots_survive_json() {
+    let s = tired();
+    let back: Snapshot = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!(ids(&run(&back)), ids(&run(&s)));
+    // Old or partial files still load.
+    assert_eq!(run(&serde_json::from_str::<Snapshot>("{}").unwrap()).len(), 0);
+}
