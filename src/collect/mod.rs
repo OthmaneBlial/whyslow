@@ -212,6 +212,7 @@ impl Collector {
             snap.caches = self.caches.as_ref().map(|(_, c)| c.clone()).unwrap_or_default();
         }
         self.last = Some(second);
+        snap.make_printable();
         snap
     }
 

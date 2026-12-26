@@ -48,15 +48,15 @@ Labels: good first issue, cli
 
 **Where:** `explain` in `src/cli.rs`. If the text is part of exactly one id, or of a title, suggest that. Add a line to `mistakes_get_helpful_answers` in `tests/output.rs`.
 
-## New rule: the charger is too weak
+## Name the app that keeps the graphics chip busy on Linux
 
-Labels: good first issue, rules
+Labels: good first issue, rules, linux
 
-A laptop on a weak USB-C charger can lose battery while plugged in, and many slow themselves down to cope. People never suspect the charger.
+On a Mac, `gpu-busy` says which app keeps the graphics chip busy. On Linux it only says that the chip is busy.
 
-**Measure:** on Linux, `/sys/class/power_supply/*/online` is 1 for the charger while the battery's `status` is `Discharging`. Start with Linux. macOS and Windows can follow.
+**Measure:** `/proc/<pid>/fdinfo/*` has lines like `drm-engine-render: 123456 ns` for every process that uses the chip through AMD, Intel or Nouveau drivers. The kernel documentation calls this "DRM client usage stats". Two processes can share one client, so count each `drm-client-id` once.
 
-**Where:** `power()` in `src/collect/linux.rs` for the measurement, a field in `Power` in `src/snapshot.rs`, and a rule in `src/rules/power.rs`. [CONTRIBUTING.md](https://github.com/OthmaneBlial/whyslow/blob/main/CONTRIBUTING.md) explains what a rule consists of.
+**Where:** fill `gpu_ns` in `src/collect/linux.rs`, the way `src/collect/macos.rs` does. The rule and the report need no change. Please check how long it takes with a few hundred processes: only look at file descriptors that point to `/dev/dri/`.
 
 ## New rule: files in /tmp are eating the memory
 

@@ -144,7 +144,7 @@ If you like watching processes, keep btop. It's lovely. Run whyslow when you wan
 
 **How fast is it?** It watches your computer for one second and needs about 0.2 seconds of processor time to do it. Details are in [BENCHMARKS.md](docs/BENCHMARKS.md).
 
-**Can I turn a rule off?** Yes. Save the output of `whyslow config` as `~/.config/whyslow/config.toml`, then ignore rules or apps and change any threshold.
+**Can I turn a rule off?** Yes. Save the output of `whyslow config` as `~/.config/whyslow/config.toml`, then ignore rules or apps, or change the thresholds.
 
 **Does it work on servers?** Yes, over SSH and inside containers, where it understands the limits. It was made for the computer in front of you, though, so the advice assumes there is a person nearby.
 

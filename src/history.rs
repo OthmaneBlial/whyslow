@@ -43,7 +43,8 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 pub fn load(path: &Path) -> Result<Snapshot> {
     let text = std::fs::read_to_string(path).with_context(|| format!("could not read {}", path.display()))?;
-    let snap: Snapshot = serde_json::from_str(&text).with_context(|| format!("{} is not a whyslow snapshot", path.display()))?;
+    let mut snap: Snapshot = serde_json::from_str(&text).with_context(|| format!("{} is not a whyslow snapshot", path.display()))?;
+    snap.make_printable();
     anyhow::ensure!(snap.schema <= SCHEMA, "{} was written by a newer whyslow. Please update.", path.display());
     anyhow::ensure!(
         snap.memory.total > 0,
@@ -173,6 +174,25 @@ mod tests {
         let freed = c.freed().unwrap();
         assert!(freed.contains("GB of memory") && freed.contains("cores") && freed.contains("24 GB of disk"), "{freed}");
         assert!(change(&demo::rested(), &demo::rested()).freed().is_none());
+    }
+
+    #[test]
+    fn names_cannot_control_the_terminal() {
+        let mut s = demo::tired();
+        s.network.procs = vec![NetProc { name: "x".into(), ..Default::default() }];
+        s.power.profile = Some("x".into());
+        s.host_apps = vec!["x".into()];
+        let mut json = serde_json::to_string(&s).unwrap();
+        for key in ["name", "exe", "app", "mount", "fs", "source", "path", "id", "os_name", "cpu_brand", "profile"] {
+            json = json.replace(&format!("\"{key}\":\""), &format!("\"{key}\":\"\\u001b[2J\\u202e"));
+        }
+        json = json.replace("[\"x\"]", "[\"\\u001bx\"]");
+        let file = std::env::temp_dir().join(format!("whyslow-test-{}.json", std::process::id()));
+        std::fs::write(&file, &json).unwrap();
+        let clean = serde_json::to_string(&load(&file).unwrap()).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        assert!(json.contains("u001b") && clean.contains("?[2J?"));
+        assert!(!clean.contains("u001b") && !clean.contains('\u{202e}'), "{clean}");
     }
 
     #[test]

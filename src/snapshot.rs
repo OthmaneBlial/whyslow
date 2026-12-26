@@ -283,6 +283,28 @@ impl Snapshot {
     pub fn disk_rate(&self) -> f64 {
         self.disks.iter().map(|d| d.read + d.write).sum()
     }
+
+    /// Anybody can name a program or a folder. Escape codes in a name could redraw the terminal and fake a question.
+    pub(crate) fn make_printable(&mut self) {
+        let texts = [&mut self.os_name, &mut self.cpu_brand]
+            .into_iter()
+            .chain(&mut self.host_apps)
+            .chain(&mut self.gaps)
+            .chain(&mut self.power.profile)
+            .chain(self.disks.iter_mut().flat_map(|d| [&mut d.mount, &mut d.fs]))
+            .chain(self.startup.iter_mut().flat_map(|i| [&mut i.name, &mut i.source]))
+            .chain(self.caches.iter_mut().flat_map(|c| [&mut c.id, &mut c.path]))
+            .chain(self.network.procs.iter_mut().map(|n| &mut n.name))
+            .chain(self.processes.iter_mut().flat_map(|p| [&mut p.name, &mut p.exe, &mut p.app]));
+        for text in texts.filter(|t| t.contains(unprintable)) {
+            *text = text.replace(unprintable, "?");
+        }
+    }
+}
+
+/// Control characters, and the ones that change the direction of the text after them.
+fn unprintable(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 pub fn pct(part: u64, whole: u64) -> f32 {

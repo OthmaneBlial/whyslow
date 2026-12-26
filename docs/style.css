@@ -240,6 +240,9 @@ footer span { margin-right: auto; }
   .more .pair, .more .pair + .pair, .more dl div, .never ol { grid-template-columns: minmax(0, 1fr); }
   .more .pair + .pair img { order: 0; }
   .tabs button { flex: 1; padding-inline: 8px; font-size: 18px; }
+  .trail { height: 28px; }
+  .trail i { bottom: 2px; height: 3px; }
+  .trail svg { bottom: 1px; width: 32px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

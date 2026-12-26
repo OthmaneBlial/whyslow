@@ -304,7 +304,10 @@ pub fn script_name(args: &[String]) -> Option<String> {
         _ => file,
     };
     if matches!(stem, "index" | "main" | "cli" | "server" | "app" | "__main__" | "run" | "start" | "dev")
-        && let Some(dir) = parts.find(|p| !matches!(*p, "dist" | "bin" | "src" | "lib" | "build" | "scripts"))
+        && let Some(dir) = parts.find(|p| {
+            let version = p.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | 'v'));
+            !version && !matches!(*p, "dist" | "bin" | "src" | "lib" | "build" | "scripts" | "current" | "latest")
+        })
     {
         return Some(dir.to_string());
     }
@@ -407,6 +410,7 @@ mod tests {
         assert_eq!(s(&["node", "/srv/shop/scripts/start.js"]).as_deref(), Some("shop"));
         assert_eq!(s(&["node", ".."]), None);
         assert_eq!(s(&["node", "/x/node_modules/.bin/../vite/bin/vite.js"]).as_deref(), Some("vite"));
+        assert_eq!(s(&["node", "/x/cache/notes/1.0.169/start.mjs"]).as_deref(), Some("notes"));
         assert_eq!(s(&["node", "-e", "secret()"]), None);
         assert_eq!(s(&["bash", "/home/me/bin/sync.sh"]).as_deref(), Some("sync.sh"));
         for code in [["bash", "-lc", "curl secret"], ["perl", "-ne", "secret"], ["java", "-cp", "/me/secret.jar"], ["sh", "-ce", "secret"]]
