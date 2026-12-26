@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00.300 --> 00:02.236
+Your computer is slow.
+
+00:02.300 --> 00:03.385
+Here's why.
+
+00:04.000 --> 00:09.321
+Your activity monitor shows you hundreds of processes. And zero answers.
+
+00:09.750 --> 00:12.742
+whyslow just tells you. In plain English.
+
+00:15.950 --> 00:21.062
+Chrome is holding six gigabytes, so your laptop is using its disk as memory.
+
+00:21.300 --> 00:23.233
+That disk is almost full.
+
+00:23.850 --> 00:26.241
+And Docker is burning two cores.
+
+00:26.600 --> 00:30.169
+Every cause comes with a fix. Press one. Say yes.
+
+00:33.900 --> 00:36.688
+Nine gigabytes back. Three cores free.
+
+00:39.250 --> 00:42.409
+There is also a roast mode. It is not kind.
+
+00:45.200 --> 00:51.340
+No telemetry. No root access. No network. And nothing changes until you say yes.
+
+00:51.500 --> 00:56.273
+whyslow. Free and open source. Give it a star, and find out why.

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>whyslow pictures</title>
+<link rel="stylesheet" href="video.css">
+<style>
+  .still { display: none; position: relative; overflow: hidden; background: var(--ink); color: var(--cream); }
+  .still.on { display: block; }
+  #social { width: 1200px; height: 630px; }
+  #social .dialog { width: 496px; border-width: 4px; }
+  #social .dialog header { font: 700 19px/1 Mono; padding: 11px 16px; border-width: 4px; }
+  #social .dialog p { font: 800 54px/1.02 Bricolage; letter-spacing: -0.03em; padding: 34px 28px 22px; }
+  #social .dialog .ok { width: 116px; margin: 0 28px 26px auto; padding: 9px 0 13px; border-width: 4px; font: 800 22px/1 Bricolage; }
+  #social h1 { position: absolute; left: 60px; top: 52px; font: 800 104px/0.86 Bricolage; letter-spacing: -0.05em; }
+  #social .name { position: absolute; left: 60px; bottom: 60px; font: 600 27px/1 Mono; letter-spacing: 0; }
+  #social .name i { font-style: normal; color: var(--fog); }
+  #social .slime { position: absolute; left: 0; bottom: 16px; width: 420px; height: 9px; background: var(--tomato); }
+  #social svg { position: absolute; left: 395px; bottom: 11px; width: 112px; height: 84px; }
+  #icon { width: 180px; height: 180px; }
+  #icon svg { position: absolute; left: 14px; top: 34px; width: 152px; height: 114px; }
+  #favicon { width: 32px; height: 32px; background: none; }
+  #favicon svg { width: 32px; height: 24px; position: absolute; top: 4px; }
+  #watch { width: 1560px; height: 1000px; background: #102324; border: 3px solid #294344; }
+  #watch pre { font: 400 23.2px/29px Mono; letter-spacing: 0; padding: 18px 40px; }
+</style>
+<body style="background:transparent">
+<div class="still" id="social">
+  <h1>Your<br>computer<br>is slow.<br><b>Here’s why.</b></h1>
+  <p class="name"><i>$</i> whyslow</p>
+  <div class="slime"></div>
+  <svg><use href="#snail"/></svg>
+</div>
+<div class="still" id="icon"><svg><use href="#snail"/></svg></div>
+<div class="still" id="favicon"><svg><use href="#snail"/></svg></div>
+<div class="still" id="watch"><pre></pre></div>
+<div id="drawing"></div>
+<script type="module">
+  import { ansiLines } from "../lib/ansi.mjs";
+  const snail = await (await fetch("../../assets/snail.svg")).text();
+  document.querySelector("#drawing").innerHTML = `<svg width="0" height="0" style="position:absolute"><symbol id="snail" viewBox="0 0 96 72" fill="none" stroke-linecap="round" stroke-linejoin="round">${snail.slice(snail.indexOf(">") + 1, snail.indexOf("</svg>"))}</symbol></svg>`;
+  document.querySelector("#watch pre").innerHTML = ansiLines(await (await fetch("../captures/watch.ansi")).text()).join("\n");
+  const social = document.querySelector("#social");
+  for (let i = 0; i <= 26; i++) {
+    const u = i / 26;
+    const dialog = document.createElement("div");
+    dialog.className = "dialog";
+    dialog.innerHTML = '<header><span>System message</span><span>×</span></header><p>It’s still slow.</p><span class="ok">OK</span>';
+    dialog.style.transform = `translate(${650 + 340 * Math.sin(Math.PI * 1.02 * u)}px, ${-200 + 520 * u}px)`;
+    social.insertBefore(dialog, social.querySelector("h1"));
+  }
+  window.show = (id) => document.querySelectorAll(".still").forEach((still) => still.classList.toggle("on", still.id === id));
+  await Promise.all(["800 90px Bricolage", "400 20px Mono", "700 20px Mono"].map((font) => document.fonts.load(font)));
+  window.ready = true;
+</script>

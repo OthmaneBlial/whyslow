@@ -122,7 +122,7 @@ function terminal(t) {
     if (visible && line.score && t < to) {
       const value = Math.round(before * out(part(t, from, to - from)));
       const filled = Math.round((value / 100) * 30);
-      const color = value >= 70 ? "tomato" : value >= 45 ? "marmalade" : value >= 20 ? "honey" : "mint";
+      const color = value >= 75 ? "tomato" : value >= 50 ? "marmalade" : value >= 20 ? "honey" : "mint";
       content = `  <span style="color:var(--${color})">${"█".repeat(filled)}</span><span style="color:var(--fog)">${"░".repeat(30 - filled)}</span>  <span style="color:var(--${color});font-weight:700">${value}/100</span>`;
     }
     if (line.echo && t >= line.echo.at) content += line.echo.html;
@@ -212,7 +212,7 @@ $("#after ul").innerHTML = `<li>${freed[0]}<small>of memory back</small></li><li
 function afterwards(t, from) {
   const x = inOut(part(t, from + 0.35, 1.25));
   const value = Math.round(mix(before, after, x));
-  const color = `var(--${value >= 70 ? "tomato" : value >= 45 ? "marmalade" : value >= 20 ? "honey" : "mint"})`;
+  const color = `var(--${value >= 75 ? "tomato" : value >= 50 ? "marmalade" : value >= 20 ? "honey" : "mint"})`;
   $("#after .number").textContent = value;
   $("#after .number").style.color = color;
   $("#after .bar i").style.cssText = `width:${mix(before, after, x)}%;background:${color}`;

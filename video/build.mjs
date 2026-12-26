@@ -72,14 +72,6 @@ for (const [name, file] of [["wide", "whyslow-launch.mp4"], ["tall", "whyslow-la
   ffmpeg("-i", silent, "-i", join(build, "master.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-metadata", "title=whyslow: find out why your computer is slow", join(media, file));
   done(file);
 }
-if (wants("wide") || wants("poster")) {
-  const page = await openFormat("wide");
-  await page.evaluate("render(1.93)");
-  writeFileSync(join(build, "poster.png"), await page.screenshot());
-  await page.close();
-  ffmpeg("-i", join(build, "poster.png"), "-q:v", "3", join(media, "poster.jpg"));
-  done("poster.jpg");
-}
 if (wants("loop")) {
   const silent = await film("loop");
   ffmpeg("-i", silent, "-c:v", "libvpx-vp9", "-crf", "34", "-b:v", "0", "-row-mt", "1", "-an", join(media, "whyslow-demo.webm"));

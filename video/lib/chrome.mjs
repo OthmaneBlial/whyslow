@@ -77,8 +77,8 @@ export async function openPage(url, { width, height, scale = 1 }) {
   return {
     send,
     evaluate,
-    async screenshot(format = "png") {
-      const { data } = await send("Page.captureScreenshot", { format, ...(format === "jpeg" && { quality: 96 }), optimizeForSpeed: true });
+    async screenshot(format = "png", quality = 96) {
+      const { data } = await send("Page.captureScreenshot", { format, ...(format !== "png" && { quality }), optimizeForSpeed: true });
       return Buffer.from(data, "base64");
     },
     async close() {

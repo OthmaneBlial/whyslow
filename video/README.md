@@ -13,9 +13,8 @@ It takes about four minutes and writes to `docs/media/`:
 | `whyslow-launch.mp4` | The launch video, 1920x1080, 58 seconds, with sound |
 | `whyslow-launch-vertical.mp4` | The same film for phones, 1080x1920 |
 | `whyslow-demo.gif`, `whyslow-demo.webm` | A 15 second loop for the README and the website |
-| `poster.jpg` | The still that is shown before the video plays |
 
-Add `wide`, `tall`, `loop` or `poster` to build only one of them.
+Add `wide`, `tall` or `loop` to build only one of them. The still pictures (poster, social image, icons) come from `scripts/build-images.mjs`.
 
 **You need** Node 22 or newer, Chrome (or Chromium, set `CHROME=/path/to/it` if it isn't found) and ffmpeg. There are no npm packages.
 

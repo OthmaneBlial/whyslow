@@ -68,3 +68,15 @@ Short log of choices made while building whyslow, newest at the bottom of each s
 - **D30. Idea: the video itself is slow.** Music, snail and motion run at half speed until the fixes land, then reach full speed.
 - **D31. The voice is Kokoro, running locally.** The spoken lines are committed, so a rebuild needs no speech model. The soundtrack is synthesised in code, so there is nothing to license.
 - **D32. Videos are compressed to 7 MB or less** because `cargo install --git` downloads the whole repository.
+
+## Website
+
+**D33. The page continues the film.** Same snail, colours, typefaces and the stuck dialog that leaves copies of itself. One idea everywhere is easier to remember than a new look for each medium.
+
+**D34. Everything on the page that claims to be output is output.** `scripts/build-site.mjs` fills the terminal, the list of causes, the captions and `docs/RULES.md` from the real program and its recordings. For this, `whyslow --explain list --json` prints the rules as data. Nobody can forget to update the website, only to run the script.
+
+**D35. No build step for the website.** `docs/` is plain HTML, CSS and JavaScript that works when opened from disk, and generated parts are committed. CSS stays unminified: Lighthouse would save 3 KB, readers of the source would lose more.
+
+**D36. `COLUMNS` is honoured.** Long lines wrap to the terminal width, and `COLUMNS` overrides it. Tests need it on Windows, where a pipe still reports the width of the console behind it.
+
+**D37. Linux disks are looked up by device number.** `/dev/root` on cloud machines is a name that no kernel statistics use. `/sys/dev/block/<major>:<minor>` always leads to the real disk.

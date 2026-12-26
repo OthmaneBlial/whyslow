@@ -2,13 +2,13 @@
 
 Usage: python3 video/capture.py path/to/whyslow
 """
-import codecs, fcntl, itertools, json, os, pathlib, pty, select, struct, sys, tempfile, termios, time
+import codecs, fcntl, itertools, json, os, pathlib, pty, re, select, struct, sys, tempfile, termios, time
 
 OUT = pathlib.Path(__file__).parent / "captures"
 
 
-def record(command, cols, steps=()):
-    """Runs a command in a terminal of its own. Each step waits for a text, then presses a key."""
+def record(command, cols, steps=(), rows=100, seconds=30):
+    """Runs a command in a terminal of its own. Each step waits for a text (or a number of seconds), then presses a key."""
     pid, fd = pty.fork()
     if pid == 0:
         time.sleep(0.2)
@@ -16,9 +16,10 @@ def record(command, cols, steps=()):
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor", XDG_STATE_HOME=state, XDG_CONFIG_HOME=state)
         env.pop("NO_COLOR", None)
         os.execve(command[0], command, env)
-    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 100, cols, 0, 0))
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     decode = codecs.getincrementaldecoder("utf-8")().decode
-    steps, output, seen, deadline = list(steps), "", 0, time.time() + 30
+    start = time.time()
+    steps, output, seen, deadline = list(steps), "", 0, start + seconds
     while time.time() < deadline:
         if select.select([fd], [], [], 0.05)[0]:
             try:
@@ -28,7 +29,7 @@ def record(command, cols, steps=()):
             if not data:
                 break
             output += decode(data)
-        elif steps and steps[0][0] in output[seen:]:
+        if steps and (steps[0][0] in output[seen:] if isinstance(steps[0][0], str) else time.time() - start > steps[0][0]):
             seen = len(output)
             os.write(fd, steps.pop(0)[1].encode())
     else:
@@ -47,6 +48,31 @@ def fixing(whyslow, cols, keys):
     return record([whyslow, "--demo"], cols, [*steps, *end])
 
 
+def screen(output, cols, rows):
+    """What a full-screen program shows at the end, as coloured lines. Understands just enough for ratatui."""
+    cells = [[("", " ")] * cols for _ in range(rows)]
+    x = y = 0
+    style = ""
+    output = output[: output.rindex("\x1b[?1049l")]
+    for row, col, code, char in re.findall(r"\x1b\[(\d+);(\d+)H|\x1b\[([\d;]*)m|\x1b\[[?\d;]*[A-Za-z]|([^\x1b\r\n])", output):
+        if row:
+            y, x = int(row) - 1, int(col) - 1
+        elif char:
+            cells[y][x] = (style, char)
+            x += 1
+        elif code in ("", "0", "39", "49", "59", "22"):
+            style = "" if code != "22" else style.removeprefix("1;")
+        elif code == "1":
+            style = "1;" + style
+        elif code.startswith("38;"):
+            style = ("1;" if style.startswith("1;") else "") + code
+    lines = []
+    for row in cells:
+        parts = [(s, "".join(c for _, c in run)) for s, run in itertools.groupby(row, key=lambda cell: cell[0])]
+        lines.append("".join(f"\x1b[{s}m{t}\x1b[0m" if s else t for s, t in parts).rstrip())
+    return "\n".join(lines) + "\n"
+
+
 if __name__ == "__main__":
     whyslow = os.path.abspath(sys.argv[1])
     for name, cols in (("wide", 80), ("tall", 50)):
@@ -60,3 +86,6 @@ if __name__ == "__main__":
             after[keys] = text[text.rindex("\n", 0, text.index("Before")) + 1 :]
         (OUT / f"{name}.json").write_text(json.dumps({"fix": fix, "roast": roast, "after": after}, ensure_ascii=False, indent=1) + "\n")
         print(f"recorded {name}")
+    watch = record([whyslow, "--demo", "--watch"], 104, [(45, "q")], rows=33, seconds=60)
+    (OUT / "watch.ansi").write_text(screen(watch, 104, 33))
+    print("recorded watch")

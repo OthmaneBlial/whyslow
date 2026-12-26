@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whyslow: find out why your computer is slow</title>
+<meta name="description" content="A free command line tool that tells you in plain English why your computer is slow, then offers safe fixes. macOS, Linux and Windows. No telemetry, no root.">
+<link rel="canonical" href="https://othmaneblial.github.io/whyslow/">
+<meta name="theme-color" content="#0c1a1b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="whyslow">
+<meta property="og:title" content="Your computer is slow. Here’s why.">
+<meta property="og:description" content="One command that explains in plain English what is slowing your computer down, and fixes it if you say yes.">
+<meta property="og:url" content="https://othmaneblial.github.io/whyslow/">
+<meta property="og:image" content="https://othmaneblial.github.io/whyslow/media/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Large text: Your computer is slow. Here’s why. Next to it a pile of stuck dialog windows that say “It’s still slow”, and a snail.">
+<meta property="og:video" content="https://othmaneblial.github.io/whyslow/media/whyslow-launch.mp4">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Your computer is slow. Here’s why.">
+<meta name="twitter:description" content="One command that explains in plain English what is slowing your computer down, and fixes it if you say yes.">
+<meta name="twitter:image" content="https://othmaneblial.github.io/whyslow/media/social.png">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/bricolage-extrabold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bricolage-medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add("js")</script>
+<script src="site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "whyslow",
+  "description": "A command line tool that explains in plain English why a computer is slow and offers safe fixes.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS, Linux, Windows",
+  "url": "https://othmaneblial.github.io/whyslow/",
+  "downloadUrl": "https://github.com/OthmaneBlial/whyslow/releases/latest",
+  "image": "https://othmaneblial.github.io/whyslow/media/social.png",
+  "license": "https://opensource.org/license/mit",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<!-- faq-data -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can it break something?","acceptedAnswer":{"@type":"Answer","text":"It is built so that it can’t surprise you. System processes, the terminal you are typing in and anything that belongs to another user are never offered for quitting. Try whyslow --dry-run first: it lists every step and changes nothing."}},{"@type":"Question","name":"It says 0 out of 100, but my computer feels slow","acceptedAnswer":{"@type":"Answer","text":"Then the slowness isn’t happening right now, or it isn’t your computer. If one website is slow, it’s probably the website. If it comes and goes, keep whyslow --watch open. If whyslow misses a real cause, send the output of whyslow --snapshot --share in an issue and it can become a new rule."}},{"@type":"Question","name":"Where does the score come from?","acceptedAnswer":{"@type":"Answer","text":"Each cause takes away part of the speed that is left: 70% for a critical one, 5% for a small one, and less when whyslow is less sure. What is missing at the end is the score. The joke next to it is only a joke."}},{"@type":"Question","name":"Does it use a language model?","acceptedAnswer":{"@type":"Answer","text":"No. The diagnosis comes from plain rules with fixed thresholds that you can read, test and change. --ai is an optional extra for people who want a second opinion from a model they run or pay for themselves."}},{"@type":"Question","name":"How can one second be enough?","acceptedAnswer":{"@type":"Answer","text":"Processor, memory, swap and disk problems show up immediately. Slow leaks need longer, so --deep watches for five seconds, and whyslow also compares with your previous run."}},{"@type":"Question","name":"Can I switch a rule off?","acceptedAnswer":{"@type":"Answer","text":"Yes. whyslow config prints a commented config file where you can ignore rules or apps and change every threshold."}},{"@type":"Question","name":"Does it work on servers?","acceptedAnswer":{"@type":"Answer","text":"Yes. It runs over SSH, understands container limits and prints JSON. It was made for the computer in front of you, though, so the advice assumes there is a person nearby."}}]}</script>
+<!-- /faq-data -->
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="logo.svg" alt="" width="48" height="36">whyslow</a>
+    <nav aria-label="Main">
+      <a href="#try">Try it</a>
+      <a href="#reasons">What it finds</a>
+      <a href="#install">Install</a>
+      <a href="#questions">Questions</a>
+    </nav>
+    <a class="button" href="https://github.com/OthmaneBlial/whyslow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7L12 17.7l-6.3 3.4 1.3-7L1.8 9.2l7.1-.9z"/></svg>Star on GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero">
+  <canvas aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h1>Find out why your computer is slow</h1>
+    <p class="lead">whyslow watches your computer for one second, then tells you in plain English what is holding it up. If you say yes, it fixes it.</p>
+    <div class="command" data-os="unix"><code tabindex="0">curl -fsSL https://othmaneblial.github.io/whyslow/install.sh | sh</code><button type="button">Copy</button></div>
+    <div class="under">
+      <a class="button" id="play" href="#film"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5v19L21 12z"/></svg>Watch the video</a>
+      <span>Free, open source, one 3 MB file</span>
+    </div>
+  </div>
+  <div class="dialog" aria-hidden="true">
+    <div class="bar"><span>System message</span><span>×</span></div>
+    <p>Your computer is slow.</p>
+    <button type="button" tabindex="-1">OK</button>
+  </div>
+</div>
+
+<section class="film" id="film">
+  <div class="wrap">
+    <video controls playsinline preload="none" poster="media/poster.webp" width="1920" height="1080" aria-label="The whyslow launch video">
+      <source src="media/whyslow-launch.mp4" type="video/mp4">
+      <track kind="captions" src="media/captions.vtt" srclang="en" label="English">
+    </video>
+    <p>58 seconds, better with sound. If it feels slow at first, that’s on purpose.</p>
+  </div>
+</section>
+
+<section class="try" id="try">
+  <div class="wrap">
+    <div class="side">
+      <h2>Go on, fix this one</h2>
+      <p class="lead">This is what whyslow prints for an invented, very tired laptop. Press a number to pick a cause, then say yes.</p>
+      <p class="lead">Every cause comes with its evidence, how sure whyslow is, and what you get back by fixing it.</p>
+    </div>
+    <div class="terminal" id="terminal" role="group" aria-label="Demo of whyslow in a terminal" tabindex="0">
+      <header><span>whyslow --demo</span><span>demo laptop</span></header>
+      <pre id="report"><!-- report -->$ whyslow
+
+  <b class=o>whyslow</b> <span class=d>Apple M2 · 8 cores · 16 GB · macOS 26.1 Tahoe · up 23 days</span>
+
+  <span class=r>███████████████████████████</span><span class=d>░░░</span>  <b class=r>91/100</b> <span class=d>slow</span>
+  <b class=c>Your computer is held together by 47 Chrome tabs and hope.</b>
+
+  <span class=d>Slow because:</span>
+
+  <b class=r>1</b>  <b class=c>Chrome uses 6.2 GB and you're swapping 3.1 GB</b>         <span class=r>critical · 95% sure</span>
+     Your apps want more memory than the computer has, so it keeps moving
+     pieces of them to the disk and back. Even a fast SSD takes hundreds of
+     times longer to answer than memory, so everything stutters.
+     <span class=d>·</span> <span class=d>Swap: 3.1 GB used, 61 MB/s moving between memory and disk right now</span>
+     <span class=d>·</span> <span class=d>RAM: 15.3 GB of 16.0 GB in use</span>
+     <span class=d>·</span> <span class=d>Biggest apps: Chrome 6.2 GB, Docker 3.1 GB, code intelligence 1.3 GB</span>
+     <span class=d>·</span> <span class=d>Chrome has 47 tabs and extensions running</span>
+     <b class=g>→</b> <span class=g>Quit Chrome: frees about 6.2 GB and 92% of a core</span>
+
+  <b class=o>2</b>  <b class=c>Your disk is 94% full, only 28 GB left</b>                    <span class=o>high · 90% sure</span>
+     SSDs need free space to write quickly, and the system needs room for
+     swap, updates and temporary files. A nearly full disk gets slower, and a
+     completely full one breaks things.
+     <span class=d>·</span> <span class=d>466 GB of 494 GB used on /</span>
+     <span class=d>·</span> <span class=d>Safe to clear: Xcode build files 18 GB, npm downloads 3.2 GB, Homebrew</span>
+     <span class=d> </span> <span class=d>downloads 2.1 GB</span>
+     <b class=g>→</b> <span class=g>Clear developer caches: frees 24 GB</span>
+
+  <b class=o>3</b>  <b class=c>Docker takes 2.1 cores and 3.1 GB of memory</b>               <span class=o>high · 80% sure</span>
+     Docker and virtual machines run a second computer inside yours. It keeps
+     its share of memory and processor even when you are not using it.
+     <span class=d>·</span> <span class=d>19% of all RAM, 26% of all processor power</span>
+     <b class=g>→</b> <span class=g>Quit Docker: frees about 3.1 GB and 2.1 cores</span>
+
+  <b class=h>4</b>  <b class=c>5 apps are secretly browsers, 3.5 GB in total</b>           <span class=h>medium · 80% sure</span>
+     Many desktop apps are web pages wrapped in their own private copy of
+     Chrome. Each copy needs its own memory, so four chat apps cost as much as
+     four browsers.
+     <span class=d>·</span> <span class=d>VS Code 1.1 GB, Slack 940 MB, Discord 610 MB, Notion 520 MB, Spotify</span>
+     <span class=d> </span> <span class=d>430 MB</span>
+     <b class=g>→</b> <span class=g>Quit VS Code: frees about 1.1 GB</span>
+
+  <span class=d>Also worth knowing:</span>
+  <span class=d>·</span> <span class=c>Spotlight is indexing your files, using 46% of a core</span>  <span class=d>indexer-running</span>
+  <span class=d>·</span> <span class=c>19 programs start with your computer</span>  <span class=d>startup-bloat</span>
+  <span class=d>·</span> <span class=c>It hasn't been restarted in 23 days</span>  <span class=d>long-uptime</span>
+
+  <span class=d>Checked 36 rules in 1.0 s. Nothing left this computer.</span>
+  <span class=d>More about one: whyslow --explain swap-thrash</span><!-- /report --></pre>
+      <pre id="session" aria-live="polite"></pre>
+      <div class="keys"></div>
+    </div>
+  </div>
+</section>
+
+<section class="after">
+  <div class="wrap">
+    <div class="numbers" role="img" aria-label="Slowness score: 91 out of 100 before, 14 after"><span class="old">91</span><span>14</span><small>/100<br>slow</small></div>
+    <div class="slow" aria-hidden="true"><i></i><i></i></div>
+    <h2>Same laptop, three fixes later</h2>
+    <dl>
+      <div><dt>9.3 GB</dt><dd>of memory back, after quitting Chrome and Docker</dd></div>
+      <div><dt>3 cores</dt><dd>free again</dd></div>
+      <div><dt>24 GB</dt><dd>of old build files and downloads cleared</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="reasons" id="reasons">
+  <div class="wrap">
+    <h2><!-- count -->36<!-- /count --> reasons computers are slow</h2>
+    <p class="lead">whyslow checks all of them, every time. Open one to read what it means and what to do about it, even if you never install anything.</p>
+    <ul>
+<!-- rules -->
+      <li><details id="swap-thrash" data-roast="Your memory is so full it’s sleeping on the disk’s couch."><summary>Out of memory, using the disk instead</summary><p>Your apps want more memory than the computer has, so it keeps moving pieces of them to the disk and back. Even a fast SSD takes hundreds of times longer to answer than memory, so everything stutters.</p><p>Quit the biggest app you are not using. If this happens every day with your normal apps, more RAM is the only real cure.</p><p class="how">How whyslow can tell: Swap traffic above thresholds.swap_mb_per_s (default 5 MB/s) during the measuring window, or on Linux tasks stalled on memory for 10% of the time. On systems that do not report swap traffic: more than a quarter of RAM swapped out while RAM is over 90% full.</p></details></li>
+      <li><details id="memory-full" data-roast="There is less free memory in here than in a goldfish."><summary>Memory is almost full</summary><p>There is hardly any free memory left. The computer still copes by squeezing and reshuffling it, which costs time, and one more big app will push it over the edge.</p><p>Quit an app you are not using, starting with the biggest one in the evidence.</p><p class="how">How whyslow can tell: RAM use above thresholds.ram_percent (default 90%). On macOS, which fills RAM on purpose, only the system’s own memory pressure warning counts.</p></details></li>
+      <li><details id="leak-suspect" data-roast="Chrome treats your memory like an open buffet and never leaves the table."><summary>An app keeps eating more memory</summary><p>This program’s memory keeps growing and never shrinks. That is often a bug called a memory leak: the longer it runs, the slower everything gets.</p><p>Restart the app. If it grows again, look for an update and report it to its developers.</p><p class="how">How whyslow can tell: One process growing faster than thresholds.leak_mb_per_min (default 120 MB/min) across a sample of 4 seconds or more (<code>whyslow --deep</code> or <code>--watch</code>), or by more than 1 GB, doubling its size, since your last run.</p></details></li>
+      <li><details id="browser-bloat" data-roast="You don’t have tabs, you have a museum. Nobody visits it either."><summary>Too many browser tabs</summary><p>Every open tab and extension is a small program of its own, and many keep working in the background even when you do not look at them.</p><p>Close tabs you will never read (you know the ones), bookmark the rest, and switch on your browser’s memory saver.</p><p class="how">How whyslow can tell: A browser with more than thresholds.browser_pages page processes (default 40) and at least 15% of RAM, or any browser above 30% of RAM. Page processes are roughly tabs plus extensions; browsers may share one between tabs of the same site.</p></details></li>
+      <li><details id="electron-pile" data-roast="Congratulations, you run several copies of Chrome, each one convinced it’s a chat app."><summary>Several apps are secretly browsers</summary><p>Many desktop apps are web pages wrapped in their own private copy of Chrome. Each copy needs its own memory, so four chat apps cost as much as four browsers.</p><p>Quit the ones you are not using, or open them as tabs in the browser you already have running.</p><p class="how">How whyslow can tell: At least thresholds.electron_apps (default 4) running apps with their own Chromium page processes, together using 12% of RAM or more. Browsers do not count.</p></details></li>
+      <li><details id="code-intelligence" data-roast="Your editor’s helpers use more brain than the code they are reading."><summary>Your editor’s helpers are heavy</summary><p>Code editors run helper programs that read your whole project to offer completions and spot errors. On big projects, or with many projects open, they can use more memory than the editor itself.</p><p>Close editor windows for projects you are not working on, exclude build folders from analysis, or run your editor’s “restart language server” command.</p><p class="how">How whyslow can tell: Language servers (rust-analyzer, tsserver, clangd, gopls, Pyright, SourceKit...) using 15% of RAM or a full CPU core.</p></details></li>
+      <li><details id="vm-overhead" data-roast="There’s a second computer inside your computer, and it isn’t paying rent."><summary>Containers or virtual machines are running</summary><p>Docker and virtual machines run a second computer inside yours. It keeps its share of memory and processor even when you are not using it.</p><p>Stop containers you do not need, quit Docker when you are done, or lower its memory and CPU limits in its settings.</p><p class="how">How whyslow can tell: Docker, Podman, WSL, or any virtual machine using more than thresholds.vm_ram_percent of RAM (default 25%) or at least one full CPU core.</p></details></li>
+      <li><details id="memory-hog" data-roast="Chrome heard you had memory and took it personally."><summary>One app uses most of the memory</summary><p>A single app holds a big share of your memory, which leaves less for everything else.</p><p>Close documents or windows in that app, or restart it.</p><p class="how">How whyslow can tell: One app, with all its helper processes, above thresholds.app_ram_percent of RAM (default 35%).</p></details></li>
+      <li><details id="swap-parked" data-roast="Half your apps are in cryosleep. They’ll need a minute."><summary>Sleeping apps were moved to the disk</summary><p>Earlier the computer ran short of memory and parked idle apps on the disk. Nothing is wrong right now, but those apps will hesitate for a moment when you go back to them.</p><p>Quit apps you have not touched today. Restarting the computer clears it completely.</p><p class="how">How whyslow can tell: Swap in use worth more than 40% of RAM, without heavy swap traffic at the moment.</p></details></li>
+      <li><details id="thermal-throttle" data-roast="This is no longer a laptop. It’s a stove with a keyboard."><summary>Too hot to run at full speed</summary><p>Your computer is so hot that it slows its own processor down to protect itself. Until it cools off, everything takes longer, however little you run.</p><p>Lift it off the bed or sofa, clear the vents, quit what keeps the processor busy, and unplug the charger for a few minutes if it is hot.</p><p class="how">How whyslow can tell: macOS thermal pressure “serious” or higher, Linux reporting throttled time during the measurement, or a sensor above thresholds.temperature_c (default 95 °C, low confidence).</p></details></li>
+      <li><details id="container-limits" data-roast="You put it in a tiny box and now you’re surprised it can’t stretch."><summary>Your container is hitting its limits</summary><p>This shell runs inside a container that may only use part of the machine, and it is using all of that part. The machine itself may be fine.</p><p>Raise the container’s CPU or memory limit, or give it less to do.</p><p class="how">How whyslow can tell: Linux only: our cgroup was throttled in 10% or more of the scheduler periods, or uses 90% or more of its memory limit.</p></details></li>
+      <li><details id="cpu-capped" data-roast="You bought a sports car and something is holding the handbrake."><summary>The processor isn’t allowed to go fast</summary><p>Something tells your processor to stay far below its real speed. Common reasons are a weak or unofficial charger, a power profile, or firmware that got stuck after sleep.</p><p>Use the original charger, check the power profile, then shut down completely (not restart) and start again.</p><p class="how">How whyslow can tell: Linux only: the highest clock speed allowed is 70% or less of what the chip can do, while no power saver is active.</p></details></li>
+      <li><details id="power-saver" data-roast="You asked it to be slow. It’s being slow. Communication works."><summary>Power saving is on</summary><p>Your computer is deliberately running slower to save energy. Good on a train, not so good when you wonder why it is slow.</p><p>Turn it off when you are plugged in.</p><p class="how">How whyslow can tell: Low Power Mode (macOS), Battery saver or the Power saver plan (Windows), or a power-saver profile, governor or CPU preference (Linux).</p></details></li>
+      <li><details id="low-battery" data-roast="It’s running on three electrons and optimism."><summary>The battery is almost empty</summary><p>With this little battery left, many laptops slow themselves down so they last until you find a plug.</p><p>Plug it in.</p><p class="how">How whyslow can tell: Running on battery with 10% or less remaining.</p></details></li>
+      <li><details id="disk-full" data-roast="Your disk is so full it has started judging your Downloads folder."><summary>The disk is almost full</summary><p>SSDs need free space to write quickly, and the system needs room for swap, updates and temporary files. A nearly full disk gets slower, and a completely full one breaks things.</p><p>Empty the trash, delete old downloads and disk images, and clear developer caches. Aim for 15% free.</p><p class="how">How whyslow can tell: The system disk above thresholds.disk_percent (default 90%), or with less than thresholds.disk_free_gb free (default 10 GB).</p></details></li>
+      <li><details id="disk-busy" data-roast="Your disk is working harder than anyone on your last video call."><summary>The disk can’t keep up</summary><p>So much is being read and written that other programs have to wait their turn for the disk. Opening files and starting apps feels slow, even if the processor is idle.</p><p>Pause big copies, downloads or backups, or let them finish.</p><p class="how">How whyslow can tell: The system disk busy at least 80% of the time (Linux), 15% of processor time lost waiting for it (Linux), or traffic above thresholds.disk_mb_per_s (default 200 MB/s, or 40 MB/s on a spinning drive).</p></details></li>
+      <li><details id="spinning-disk" data-roast="You have a disk with moving parts. Like a washing machine."><summary>Your system runs from a hard drive</summary><p>Your computer starts apps from a disk with moving parts. It is up to a hundred times slower than an SSD at opening many small files, which is most of what a computer does.</p><p>Replacing it with an SSD is the cheapest way to make an old computer feel new.</p><p class="how">How whyslow can tell: The disk holding your home folder reports that it is rotational. Some virtual machines report this by mistake.</p></details></li>
+      <li><details id="inodes-full" data-roast="Plenty of space, no file slots. It’s a car park full of shopping trolleys."><summary>The disk is out of file slots</summary><p>This disk has space left, but it can only hold a fixed number of files and that number is almost used up. Programs fail with “no space left” although there seems to be plenty.</p><p>Find the folder with millions of tiny files, usually a cache, a mail queue or old sessions: <code>sudo du --inodes -xS / | sort -n | tail</code>.</p><p class="how">How whyslow can tell: More than 95% of the inodes of a disk in use (Linux file systems with a fixed inode table).</p></details></li>
+      <li><details id="stuck-io" data-roast="These programs have waited for a disk so long they qualify for a pension."><summary>Programs are frozen, waiting for a disk</summary><p>Several programs are stuck waiting for a disk or network drive that does not answer. They cannot even be killed until it does.</p><p>Check for an unplugged drive, a network share that went away, or disk errors in <code>journalctl -k</code>.</p><p class="how">How whyslow can tell: Linux only: three or more processes in uninterruptible sleep (state D) during the measurement.</p></details></li>
+      <li><details id="indexer-running" data-roast="It’s alphabetising your mess so you can search for it later."><summary>The system is indexing your files</summary><p>Your computer is reading files to make search fast later. It happens after updates, after copying many files, or on a new computer, and it stops by itself.</p><p>Leave it plugged in and let it finish. Exclude folders with many small files, such as code projects, from search.</p><p class="how">How whyslow can tell: Spotlight, Windows Search, GNOME Tracker, KDE Baloo or updatedb above thresholds.background_cpu_percent (default 40% of a core) or 30 MB/s of disk traffic.</p></details></li>
+      <li><details id="antivirus-scan" data-roast="Every file is getting a pat-down. Even the memes."><summary>A security scan is running</summary><p>Security software checks files as they are read. During a full scan, or when you build code or unpack archives, it can cost more than the work itself.</p><p>Let the scan finish and schedule it for the night. Never turn protection off to gain speed.</p><p class="how">How whyslow can tell: Microsoft Defender, XProtect, ClamAV, CrowdStrike, SentinelOne and other scanners above thresholds.background_cpu_percent or 30 MB/s of disk traffic.</p></details></li>
+      <li><details id="backup-running" data-roast="It’s copying everything, including all nine files called final_v2."><summary>A backup is running</summary><p>Your computer is copying files to a backup, which keeps the disk and processor busy. Annoying now, wonderful on the day you need it.</p><p>Let it finish. If it always hits you at work, change its schedule.</p><p class="how">How whyslow can tell: Time Machine, Backblaze, Arq, restic, borg, rsync and others above thresholds.background_cpu_percent or 30 MB/s of disk traffic.</p></details></li>
+      <li><details id="cloud-sync" data-roast="Your files are flying to another continent so you can open them on this same desk."><summary>Cloud storage is syncing</summary><p>A cloud drive is comparing, uploading or downloading files. Thousands of small files, like a code project inside a synced folder, keep it busy for hours.</p><p>Pause syncing from its menu bar or tray icon while you work, and keep code projects out of synced folders.</p><p class="how">How whyslow can tell: iCloud, Dropbox, OneDrive, Google Drive, Nextcloud, Syncthing or MEGA above thresholds.background_cpu_percent or 30 MB/s of disk traffic.</p></details></li>
+      <li><details id="photo-analysis" data-roast="It’s going through all your photos. Yes, all of them."><summary>Your photos are being analysed</summary><p>The Photos app is looking for faces, places and objects in your pictures. It happens after importing photos or updating the system, and only takes this long once.</p><p>Leave the computer plugged in overnight and it will be done.</p><p class="how">How whyslow can tell: The macOS photo and media analysis services above thresholds.background_cpu_percent.</p></details></li>
+      <li><details id="software-update" data-roast="An update is installing. It will take 5 minutes for the next 40 minutes."><summary>An update is being installed</summary><p>The system or a package manager is downloading, unpacking or installing updates in the background.</p><p>Let it finish and restart when it asks. Interrupting an update can leave the system broken.</p><p class="how">How whyslow can tell: Windows Update, macOS software update, apt, dnf, pacman, snapd, PackageKit and similar above thresholds.background_cpu_percent or 30 MB/s of disk traffic.</p></details></li>
+      <li><details id="build-running" data-roast="It’s not slow, it’s compiling. The oldest excuse in the industry, and today it’s true."><summary>Your computer is compiling</summary><p>A code build is running. Compilers use every processor core they can get, which is good for the build and bad for everything else. This ends by itself.</p><p>Wait, get a coffee, or give the build fewer cores (for example <code>cargo build -j 4</code>).</p><p class="how">How whyslow can tell: Compilers and build tools (cargo, rustc, clang, make, gradle, tsc, webpack...) together using 1.5 CPU cores or more.</p></details></li>
+      <li><details id="runaway-process" data-roast="Chrome has been running in circles for ages. Somebody should tell it the race is over."><summary>A program is stuck at full speed</summary><p>This program has kept a processor core fully busy for most of its life. Programs that work normally take breaks. This one is probably stuck in a loop, wasting power and making heat.</p><p>Restart the program. If you do not recognise it, look up its name before you quit it.</p><p class="how">How whyslow can tell: A single process above 90% of a core now, that also averaged more than 60% of a core over at least 10 minutes of life. Builds, virtual machines and system services have their own rules.</p></details></li>
+      <li><details id="cpu-hog" data-roast="Chrome is the coworker who books every meeting room."><summary>One app takes most of the processor</summary><p>A single app is doing so much work that others have to queue for their turn.</p><p>If you asked for that work (an export, a game, a video call), let it finish. Otherwise quit the app.</p><p class="how">How whyslow can tell: One app, with all its helpers, using at least 40% of the whole processor.</p></details></li>
+      <li><details id="cpu-saturated" data-roast="Every program is talking at once. It’s a group chat in there."><summary>The processor is maxed out</summary><p>Many programs want the processor at the same moment and there is not enough to go around. Every click has to wait in line.</p><p>Quit a few of the busiest apps in the evidence.</p><p class="how">How whyslow can tell: The whole processor above thresholds.cpu_percent (default 85%) with no single app responsible for most of it.</p></details></li>
+      <li><details id="single-core-limit" data-roast="One core does all the work while the others watch. Like a real team."><summary>One app is waiting for one core</summary><p>Most of your processor is idle, but this program can only use one core at a time and that core is full. A task manager says “12% busy” while the app cannot go any faster.</p><p>Nothing is broken. Check whether the app has a setting for threads or workers, or a lighter mode.</p><p class="how">How whyslow can tell: One process between 90% and 115% of a core while the whole processor is under half busy, on a machine with 4 or more cores.</p></details></li>
+      <li><details id="load-high" data-roast="There’s a queue for the processor and nobody remembers what they’re queueing for."><summary>Programs are queueing up</summary><p>Far more programs want to run than your processor has cores, although the processor itself is not that busy. They are usually waiting for a slow disk or network drive.</p><p>Look for a failing disk, a full disk, or a network share that went away.</p><p class="how">How whyslow can tell: Linux only: a 1 minute load average of at least twice the number of cores while the processor is under 70% busy.</p></details></li>
+      <li><details id="compositor-busy" data-roast="Your computer spends its day drawing shadows around windows you aren’t looking at."><summary>Drawing the screen is hard work</summary><p>The part of the system that draws windows is busy. Many open windows, high-resolution external screens, animated wallpapers and one constantly redrawing app can all cause it.</p><p>Close or minimise windows, turn on “Reduce transparency” and “Reduce motion”, and try unplugging an external screen.</p><p class="how">How whyslow can tell: The window manager (WindowServer, GNOME Shell, KWin, Xorg, dwm.exe...) above 60% of a core.</p></details></li>
+      <li><details id="network-hog" data-roast="Chrome is moving house and taking your whole internet with it."><summary>Something is using your internet connection</summary><p>One program moves a lot of data right now. If websites feel slow while the computer itself is fine, this is why.</p><p>Pause the download or upload, or limit its speed in the app’s settings.</p><p class="how">How whyslow can tell: Network traffic above thresholds.network_mb_per_s (default 5 MB/s). macOS and Linux also name the program; Linux only sees your own programs.</p></details></li>
+      <li><details id="startup-bloat" data-roast="Your login opens more programs than you do all week."><summary>Too many things start with the computer</summary><p>Every one of these programs starts when you log in and stays in the background. Each costs a little; together they slow down every start and every day.</p><p>Turn off updaters and helpers of apps you rarely use. The apps still work when you open them.</p><p class="how">How whyslow can tell: More than thresholds.startup_items (default 15) third-party startup items: launch agents and daemons (macOS), autostart entries and user services (Linux), Run keys and the Startup folder (Windows).</p></details></li>
+      <li><details id="zombies" data-roast="There are actual zombies in here, and the parent isn’t returning calls."><summary>Dead processes are piling up</summary><p>These programs have finished, but the program that started them never cleaned up. They use no memory or processor, but thousands of them can stop new programs from starting.</p><p>Restart the parent program named in the evidence. Zombies cannot be killed; they are already dead.</p><p class="how">How whyslow can tell: More than thresholds.zombies (default 20) processes in the zombie state.</p></details></li>
+      <li><details id="long-uptime" data-roast="Have you tried turning it off and on again? No. You haven’t. For weeks."><summary>It hasn’t been restarted in weeks</summary><p>Programs slowly collect leftovers the longer they run, and updates wait for a restart. Turning it off and on again really does help.</p><p>Restart when it suits you.</p><p class="how">How whyslow can tell: More than thresholds.uptime_days (default 21) since the last start.</p></details></li>
+    <!-- /rules -->
+    </ul>
+  </div>
+</section>
+
+<section class="roast">
+  <div class="wrap">
+    <code>whyslow --roast</code>
+    <blockquote aria-live="polite">Your memory is so full it’s sleeping on the disk’s couch.</blockquote>
+    <p>Out of memory, using the disk instead</p>
+    <button class="button" type="button" hidden>Roast me again</button>
+  </div>
+</section>
+
+<section class="more">
+  <div class="wrap">
+    <h2>For slowness that comes and goes</h2>
+    <div class="pair">
+      <img src="media/watch.webp" width="1560" height="1000" loading="lazy" alt="The live view in a terminal: graphs for processor, memory, swap, disk and network, above a list of causes that updates every second">
+      <div>
+        <h3>Leave it open and catch it in the act</h3>
+        <p><code>whyslow --watch</code> draws live graphs and keeps the list of causes up to date while you work.</p>
+      </div>
+    </div>
+    <div class="pair">
+      <img src="media/card.png" width="1200" height="630" loading="lazy" alt="A picture made by whyslow: 91 out of 100 slow, held together by 47 Chrome tabs and hope, with the three main causes">
+      <div>
+        <h3>Post your score, keep your secrets</h3>
+        <p><code>whyslow --card</code> saves the diagnosis as a picture. User names, file names and lesser-known apps are replaced before anything is drawn.</p>
+      </div>
+    </div>
+    <dl>
+      <div><dt><code>--dry-run</code></dt><dd>Shows exactly what each fix would do: which process gets asked to quit, which folder gets emptied.</dd></div>
+      <div><dt><code>--compare</code></dt><dd>Compares with your last run, so you can see whether that restart really helped.</dd></div>
+      <div><dt><code>--deep</code></dt><dd>Watches for five seconds instead of one, which is enough to catch an app that keeps eating more memory.</dd></div>
+      <div><dt><code>--explain &lt;cause&gt;</code></dt><dd>What a cause means, how whyslow can tell, and what to do by hand.</dd></div>
+      <div><dt><code>--json</code></dt><dd>The whole diagnosis for your scripts, on your own machines or over SSH.</dd></div>
+      <div><dt><code>--ai</code></dt><dd>Asks a language model you chose for a second opinion. It shows you the anonymised text first and sends nothing until you agree.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="versus">
+  <div class="wrap">
+    <h2>Isn’t this just top?</h2>
+    <p class="lead" style="color:inherit">top, htop and btop show you everything and leave the thinking to you. whyslow does the thinking.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Comparison table">
+    <table>
+      <thead><tr><td></td><th scope="col">whyslow</th><th scope="col">btop</th><th scope="col">htop</th><th scope="col">top</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Says what is wrong, in a sentence</th><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+        <tr><th scope="row">Offers a fix that fits the problem</th><td>Yes, and asks first</td><td>Can end a process</td><td>Can end a process</td><td>Can end a process</td></tr>
+        <tr><th scope="row">Adds up all the processes of one app</th><td>Yes, 48 Chrome processes count as one Chrome</td><td>As a tree</td><td>As a tree</td><td>As a tree, on Linux</td></tr>
+        <tr><th scope="row">Checks disk space, heat, power saving and startup programs</th><td>Yes</td><td>Shows disks, heat and battery</td><td>Shows heat and battery, if set up</td><td>No</td></tr>
+        <tr><th scope="row">Compares before and after</th><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+        <tr><th scope="row">Shows and manages every single process</th><td>No, only the ones that matter</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+        <tr><th scope="row">Runs on Windows</th><td>Yes</td><td>As a separate project</td><td>No</td><td>No</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>If you like watching processes, keep btop. It’s lovely. Run whyslow when you want an answer.</p>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wrap">
+    <h2>Install it</h2>
+    <div class="tabs" role="tablist" aria-label="Your system">
+      <button type="button" role="tab" id="tab-macos" aria-controls="macos" aria-selected="true">macOS</button>
+      <button type="button" role="tab" id="tab-linux" aria-controls="linux" aria-selected="false" tabindex="-1">Linux</button>
+      <button type="button" role="tab" id="tab-windows" aria-controls="windows" aria-selected="false" tabindex="-1">Windows</button>
+    </div>
+    <div class="panel" role="tabpanel" id="macos" aria-labelledby="tab-macos">
+      <h3>Script</h3>
+      <div class="command"><code tabindex="0">curl -fsSL https://othmaneblial.github.io/whyslow/install.sh | sh</code><button type="button">Copy</button></div>
+      <h3>Homebrew</h3>
+      <div class="command"><code tabindex="0">brew tap othmaneblial/whyslow https://github.com/OthmaneBlial/whyslow && brew install whyslow</code><button type="button">Copy</button></div>
+      <h3>From source, with Rust</h3>
+      <div class="command"><code tabindex="0">cargo install --git https://github.com/OthmaneBlial/whyslow</code><button type="button">Copy</button></div>
+      <p>Works on Apple silicon and Intel.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="linux" aria-labelledby="tab-linux" hidden>
+      <h3>Script</h3>
+      <div class="command"><code tabindex="0">curl -fsSL https://othmaneblial.github.io/whyslow/install.sh | sh</code><button type="button">Copy</button></div>
+      <h3>Homebrew</h3>
+      <div class="command"><code tabindex="0">brew tap othmaneblial/whyslow https://github.com/OthmaneBlial/whyslow && brew install whyslow</code><button type="button">Copy</button></div>
+      <h3>From source, with Rust</h3>
+      <div class="command"><code tabindex="0">cargo install --git https://github.com/OthmaneBlial/whyslow</code><button type="button">Copy</button></div>
+      <p>One static file for x86_64 and arm64. It runs on every distribution, in containers and over SSH.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="windows" aria-labelledby="tab-windows" hidden>
+      <h3>PowerShell</h3>
+      <div class="command"><code tabindex="0">irm https://othmaneblial.github.io/whyslow/install.ps1 | iex</code><button type="button">Copy</button></div>
+      <h3>Scoop</h3>
+      <div class="command"><code tabindex="0">scoop bucket add whyslow https://github.com/OthmaneBlial/whyslow; scoop install whyslow</code><button type="button">Copy</button></div>
+      <h3>From source, with Rust</h3>
+      <div class="command"><code tabindex="0">cargo install --git https://github.com/OthmaneBlial/whyslow</code><button type="button">Copy</button></div>
+      <p>For Windows 10 and 11, x86_64 and arm64.</p>
+    </div>
+    <p class="lead">The scripts check the download against its published checksum and install to your home folder. Then type <code>whyslow</code>.</p>
+  </div>
+</section>
+
+<section class="never">
+  <div class="wrap">
+    <h2>Things it won’t do</h2>
+    <ol>
+      <li><h3>phones home</h3><p>No telemetry, no update check, no account. The program has no networking code. Only <code>--ai</code> can send something, through your own curl, after showing it to you.</p></li>
+      <li><h3>asks for root</h3><p>It runs as you and sees what you can see. When something stays hidden, <code>whyslow doctor</code> says so instead of guessing.</p></li>
+      <li><h3>changes things quietly</h3><p>Every fix is described first and waits for a y. Enter means no. Apps get a normal quit request, so they can ask you to save.</p></li>
+      <li><h3>touches your files</h3><p>It can clear caches from a short built-in list, the kind that rebuild themselves. Nothing else on your disk can be deleted.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="questions" id="questions">
+  <div class="wrap">
+    <h2>Fair questions</h2>
+    <div>
+<!-- faq -->
+      <details>
+        <summary>Can it break something?</summary>
+        <p>It is built so that it can’t surprise you. System processes, the terminal you are typing in and anything that belongs to another user are never offered for quitting. Try <code>whyslow --dry-run</code> first: it lists every step and changes nothing.</p>
+      </details>
+      <details>
+        <summary>It says 0 out of 100, but my computer feels slow</summary>
+        <p>Then the slowness isn’t happening right now, or it isn’t your computer. If one website is slow, it’s probably the website. If it comes and goes, keep <code>whyslow --watch</code> open. If whyslow misses a real cause, send the output of <code>whyslow --snapshot --share</code> in an issue and it can become a new rule.</p>
+      </details>
+      <details>
+        <summary>Where does the score come from?</summary>
+        <p>Each cause takes away part of the speed that is left: 70% for a critical one, 5% for a small one, and less when whyslow is less sure. What is missing at the end is the score. The joke next to it is only a joke.</p>
+      </details>
+      <details>
+        <summary>Does it use a language model?</summary>
+        <p>No. The diagnosis comes from plain rules with fixed thresholds that you can read, test and change. <code>--ai</code> is an optional extra for people who want a second opinion from a model they run or pay for themselves.</p>
+      </details>
+      <details>
+        <summary>How can one second be enough?</summary>
+        <p>Processor, memory, swap and disk problems show up immediately. Slow leaks need longer, so <code>--deep</code> watches for five seconds, and whyslow also compares with your previous run.</p>
+      </details>
+      <details>
+        <summary>Can I switch a rule off?</summary>
+        <p>Yes. <code>whyslow config</code> prints a commented config file where you can ignore rules or apps and change every threshold.</p>
+      </details>
+      <details>
+        <summary>Does it work on servers?</summary>
+        <p>Yes. It runs over SSH, understands container limits and prints JSON. It was made for the computer in front of you, though, so the advice assumes there is a person nearby.</p>
+      </details>
+<!-- /faq -->
+    </div>
+  </div>
+</section>
+
+<section class="end">
+  <div class="wrap">
+    <h2>Still slow? Ask it why.</h2>
+    <div class="command" data-os="unix"><code tabindex="0">curl -fsSL https://othmaneblial.github.io/whyslow/install.sh | sh</code><button type="button">Copy</button></div>
+    <a class="button" href="https://github.com/OthmaneBlial/whyslow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7L12 17.7l-6.3 3.4 1.3-7L1.8 9.2l7.1-.9z"/></svg>Star it on GitHub</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>whyslow is free software under the MIT licence. This page loads nothing from anyone else.</span>
+    <a href="https://github.com/OthmaneBlial/whyslow">Source</a>
+    <a href="https://github.com/OthmaneBlial/whyslow/releases">Releases</a>
+    <a href="https://github.com/OthmaneBlial/whyslow/issues">Report a problem</a>
+  </div>
+</footer>
+
+<div class="trail" aria-hidden="true"><i></i><svg viewBox="0 0 96 72" fill="none" stroke-linecap="round" stroke-linejoin="round"><!-- snail --><path d="M10 63H66C76 63 79 55 79 46V36" stroke="#F5EBDD" stroke-width="13"/> <path d="M76 32L71 15M82 32L88 15" stroke="#F5EBDD" stroke-width="4"/> <circle cx="71" cy="13" r="4.5" fill="#F5EBDD"/> <circle cx="88" cy="13" r="4.5" fill="#F5EBDD"/> <circle cx="40" cy="33" r="27" fill="#FF8B3D" stroke="#0C1A1B" stroke-width="4"/> <path d="M42 35a4 4 0 0 1-8 0a9 9 0 0 1 18 0a14 14 0 0 1-28 0a17.500 17.500 0 0 1 35 0" stroke="#0C1A1B" stroke-width="4.500"/><!-- /snail --></svg></div>
+</body>
+</html>
