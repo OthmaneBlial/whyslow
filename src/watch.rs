@@ -20,7 +20,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{Receiver, TryRecvError, sync_channel};
 use std::time::{Duration, Instant};
 
-/// Samples kept for the graphs, about four minutes.
+/// Samples kept for the graphs, about eight minutes.
 const HISTORY: usize = 240;
 /// Memory growth is measured over this long.
 const GROWTH_WINDOW: Duration = Duration::from_secs(30);

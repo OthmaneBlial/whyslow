@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: OthmaneBlial.whyslow
+PackageVersion: 0.1.0
+InstallerType: zip
+NestedInstallerType: portable
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.0/whyslow-x86_64-pc-windows-msvc.zip
+  InstallerSha256: A799F897C1C748C4508265839EAC411E946396257BD81EB3206BCE52DECD115D
+  NestedInstallerFiles:
+  - RelativeFilePath: whyslow-x86_64-pc-windows-msvc\whyslow.exe
+    PortableCommandAlias: whyslow
+- Architecture: arm64
+  InstallerUrl: https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.0/whyslow-aarch64-pc-windows-msvc.zip
+  InstallerSha256: 07BCABB3522C7B15128DFFC10FE67518D67F9C2A2F8D8D9F7C32CC5B21DE114B
+  NestedInstallerFiles:
+  - RelativeFilePath: whyslow-aarch64-pc-windows-msvc\whyslow.exe
+    PortableCommandAlias: whyslow
+ManifestType: installer
+ManifestVersion: 1.10.0

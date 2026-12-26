@@ -1,0 +1,24 @@
+# Maintainer: Othmane BLIAL <https://github.com/OthmaneBlial>
+pkgname=whyslow-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Explains in plain English why your computer is slow"
+arch=('x86_64' 'aarch64')
+url="https://github.com/OthmaneBlial/whyslow"
+license=('MIT')
+provides=('whyslow')
+conflicts=('whyslow')
+source_x86_64=("$pkgname-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/whyslow-x86_64-unknown-linux-musl.tar.gz")
+source_aarch64=("$pkgname-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/whyslow-aarch64-unknown-linux-musl.tar.gz")
+sha256sums_x86_64=('175e5ea0bba076922c222d93fb364711f460451ae2c58d3e5fabdae7e941c23b')
+sha256sums_aarch64=('389ae919a2c74e72ec773665b2d43fe5215135862c75eca01b38a9e20ac9d064')
+
+package() {
+  cd "whyslow-$CARCH-unknown-linux-musl"
+  install -Dm755 whyslow "$pkgdir/usr/bin/whyslow"
+  install -Dm644 whyslow.1 "$pkgdir/usr/share/man/man1/whyslow.1"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 completions/whyslow.bash "$pkgdir/usr/share/bash-completion/completions/whyslow"
+  install -Dm644 completions/whyslow.zsh "$pkgdir/usr/share/zsh/site-functions/_whyslow"
+  install -Dm644 completions/whyslow.fish "$pkgdir/usr/share/fish/vendor_completions.d/whyslow.fish"
+}

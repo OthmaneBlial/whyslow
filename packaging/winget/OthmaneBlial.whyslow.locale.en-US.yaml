@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: OthmaneBlial.whyslow
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: Othmane BLIAL
+PublisherUrl: https://github.com/OthmaneBlial
+PublisherSupportUrl: https://github.com/OthmaneBlial/whyslow/issues
+PackageName: whyslow
+PackageUrl: https://othmaneblial.github.io/whyslow/
+License: MIT
+LicenseUrl: https://github.com/OthmaneBlial/whyslow/blob/main/LICENSE
+ShortDescription: Explains in plain English why your computer is slow, then offers safe fixes.
+Tags:
+- cli
+- diagnostics
+- performance
+- system-monitor
+ReleaseNotesUrl: https://github.com/OthmaneBlial/whyslow/releases/tag/v0.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

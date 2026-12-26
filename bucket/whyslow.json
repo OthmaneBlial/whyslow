@@ -1,0 +1,33 @@
+{
+    "version": "0.1.0",
+    "description": "Explains in plain English why your computer is slow, then offers safe fixes.",
+    "homepage": "https://othmaneblial.github.io/whyslow/",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.0/whyslow-x86_64-pc-windows-msvc.zip",
+            "hash": "a799f897c1c748c4508265839eac411e946396257bd81eb3206bce52decd115d",
+            "extract_dir": "whyslow-x86_64-pc-windows-msvc"
+        },
+        "arm64": {
+            "url": "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.0/whyslow-aarch64-pc-windows-msvc.zip",
+            "hash": "07bcabb3522c7b15128dffc10fe67518d67f9c2a2f8d8d9f7c32cc5b21de114b",
+            "extract_dir": "whyslow-aarch64-pc-windows-msvc"
+        }
+    },
+    "bin": "whyslow.exe",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/OthmaneBlial/whyslow/releases/download/v$version/whyslow-x86_64-pc-windows-msvc.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/OthmaneBlial/whyslow/releases/download/v$version/whyslow-aarch64-pc-windows-msvc.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
+        }
+    }
+}
