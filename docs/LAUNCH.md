@@ -71,7 +71,7 @@ Never ask anybody for upvotes. [Hacker News](https://news.ycombinator.com/newsgu
 > - On Fedora, swap is compressed memory (zram) and never touches the disk. The first version got that wrong.
 > - On cloud machines the root disk is called /dev/root, which no kernel statistic knows.
 >
-> One Rust binary of about 3 MB. No root, no telemetry, no networking code. macOS, Linux and Windows. `whyslow --demo` shows an invented laptop if yours is fine.
+> One Rust binary, 3 to 4 MB. No root, no telemetry, no networking code. macOS, Linux and Windows. `whyslow --demo` shows an invented laptop if yours is fine.
 >
 > [How you built it, including the AI part. What you would like feedback on.]
 >
@@ -89,7 +89,7 @@ Never ask anybody for upvotes. [Hacker News](https://news.ycombinator.com/newsgu
 > - `--json` for scripts, `--compare` for before and after
 > - `--roast` for the same diagnosis with less respect
 >
-> A 3 MB binary for macOS, Linux and Windows. No root, no telemetry. It works without colours, over SSH, and on light and dark terminals.
+> One 3 to 4 MB binary for macOS, Linux and Windows. No root, no telemetry. It works without colours, over SSH, and on light and dark terminals.
 >
 > Built with Claude Code. Which cause of slowness is it missing?
 >

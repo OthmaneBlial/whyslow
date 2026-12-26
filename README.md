@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/snail.svg" width="96" alt="">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/snail.svg">
+    <img src="assets/snail-light.svg" width="96" alt="">
+  </picture>
 </p>
 <h1 align="center">whyslow</h1>
 <p align="center"><b>Your computer is slow. One command tells you why, in plain English, and fixes it if you say yes.</b></p>

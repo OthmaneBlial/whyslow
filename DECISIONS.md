@@ -81,3 +81,6 @@ Short log of choices made while building whyslow, newest at the bottom of each s
 
 - **D38. whyslow asks the terminal for its background colour** (OSC 11) and uses darker colours on light ones. The first version printed cream text on white, which nobody can read. Text in the main colour now uses whatever colour the reader's terminal uses. A terminal that doesn't answer gets the 16 basic colours, which follow its theme.
 - **D39. Compressed swap (zram) isn't swapping to disk.** Fedora and others use it by default, and heavy traffic there is normal. On such systems only the time programs spend waiting for memory counts.
+- **D40. A startup item is something that starts by itself.** macOS lists every registered job, but most only run when something asks for them. Only jobs marked "run at load" or "keep alive", and login items, count. On Linux, entries the desktop hides from its own settings don't count, and neither do system-wide services.
+- **D41. Terminals and shells are never offered for quitting.** whyslow recognises the terminal it was started from by its parent processes, but tmux breaks that chain. A fixed list is simple and safe.
+- **D42. The live view looks every two seconds, and each look starts where the last one ended.** Listing all processes is the expensive part, and this halves it twice. `--watch` went from 16% to 5% of one core.

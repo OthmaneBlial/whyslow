@@ -1,7 +1,7 @@
 //! `--watch`: the diagnosis, live. Good for slowness that comes and goes.
 
 use crate::apps;
-use crate::collect::{Collector, Options};
+use crate::collect::Collector;
 use crate::config::Config;
 use crate::report::{roast_line, severity_color};
 use crate::rules::Cause;
@@ -234,10 +234,11 @@ impl Screen {
             .map(|m| {
                 let ago = m.at.elapsed().as_secs();
                 let ago = if ago < 60 { format!("{ago}s ago") } else { format!("{}m ago", ago / 60) };
-                Line::from(vec![
-                    Span::styled(format!("{ago:<9}"), self.look(Color::Fog)),
-                    Span::styled(m.headline.clone(), self.look(m.color)),
-                ])
+                let mut text = wrap(&m.headline, area.width.saturating_sub(10).max(10) as usize);
+                if text.len() > 1 {
+                    text[0] += "…";
+                }
+                Line::from(vec![Span::styled(format!("{ago:<9}"), self.look(Color::Fog)), Span::styled(text.remove(0), self.look(m.color))])
             })
             .collect();
         f.render_widget(Paragraph::new(lines).block(self.block("What happened")), area);
@@ -253,7 +254,7 @@ fn measure(cfg: Config, demo_mode: bool) -> Receiver<Diagnosis> {
         let mut past: VecDeque<(Instant, MemoryByPid)> = VecDeque::new();
         for tick in 0u32.. {
             let mut snap = match &mut collector {
-                Some(c) => c.snapshot(&Options::default()),
+                Some(c) => c.snapshot(Duration::from_secs(if tick == 0 { 1 } else { 2 })),
                 None => {
                     std::thread::sleep(Duration::from_secs(1));
                     wobble(demo::tired(), tick)
@@ -294,19 +295,26 @@ pub fn run(cfg: Config, style: Style, roast: bool, demo_mode: bool) -> Result<()
     let samples = measure(cfg, demo_mode);
     let mut screen = Screen::new(style, roast);
     let mut terminal = ratatui::try_init()?;
+    let mut redraw = true;
     let result = (|| -> Result<()> {
         loop {
             if !screen.paused {
                 match samples.try_recv() {
-                    Ok(d) => screen.update(d),
+                    Ok(d) => {
+                        screen.update(d);
+                        redraw = true;
+                    }
                     Err(TryRecvError::Empty) => {}
                     Err(TryRecvError::Disconnected) => anyhow::bail!("measuring stopped unexpectedly"),
                 }
             }
-            terminal.draw(|f| screen.draw(f))?;
+            if std::mem::take(&mut redraw) {
+                terminal.draw(|f| screen.draw(f))?;
+            }
             if !event::poll(Duration::from_millis(100))? {
                 continue;
             }
+            redraw = true; // for a key as well as for a new window size
             let Event::Key(key) = event::read()? else { continue };
             if key.kind != KeyEventKind::Press {
                 continue;

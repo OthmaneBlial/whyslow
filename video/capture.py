@@ -66,8 +66,12 @@ def screen(output, cols, rows):
         elif char:
             cells[y][x] = (style, char)
             x += 1
-        elif code in ("", "0", "39", "49", "59", "22"):
-            style = "" if code != "22" else style.removeprefix("1;")
+        elif code in ("", "0"):
+            style = ""
+        elif code == "22":
+            style = style.removeprefix("1;")
+        elif code.startswith("39"):
+            style = "1;" if style.startswith("1;") else ""
         elif code == "1":
             style = "1;" + style
         elif code.startswith("38;"):

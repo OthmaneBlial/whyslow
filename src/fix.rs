@@ -199,6 +199,10 @@ pub fn quit(app: &App, snap: &Snapshot) -> Option<Fix> {
         false => format!("{name} gets a normal stop signal. Save your work in it first."),
         true => format!("{name} gets a normal quit request, so it can ask you to save first."),
     }];
+    let roots = app.procs.iter().filter(|p| !app.procs.iter().any(|q| q.pid == p.ppid)).count();
+    if !has_window && roots > 1 {
+        steps.push(format!("It is running {roots} times. This stops all of them."));
+    }
     match app.kind {
         Kind::Browser => steps.push("Your tabs come back with \"Reopen Closed Tabs\" or \"Restore previous session\".".into()),
         Kind::Vm => steps.push("Running containers or virtual machines stop too.".into()),

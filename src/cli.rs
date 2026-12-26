@@ -1,6 +1,6 @@
 //! The command line: which flags exist, and what each one does.
 
-use crate::collect::{Collector, Options};
+use crate::collect::Collector;
 use crate::config::{self, Config};
 use crate::fix::Fix;
 use crate::rules::Cause;
@@ -207,13 +207,12 @@ fn print(text: &str) -> Result<()> {
 }
 
 fn measure(cli: &Cli, st: &Style) -> Snapshot {
-    let options = Options { window: Duration::from_millis(if cli.deep { 5000 } else { 1000 }), caches: false };
     let show = std::io::stderr().is_terminal() && std::io::stdout().is_terminal();
     if show {
         let what = if cli.deep { "Watching your computer for 5 seconds..." } else { "Watching your computer for a second..." };
         eprint!("\n  {}", st.dim(what));
     }
-    let snap = Collector::new().snapshot(&options);
+    let snap = Collector::new().snapshot(Duration::from_secs(if cli.deep { 5 } else { 1 }));
     if show {
         // Clear the line and go back up, so the report starts where the message was.
         eprint!("\r{}\r\x1b[1A", " ".repeat(44));

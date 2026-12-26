@@ -80,17 +80,12 @@ pub(crate) struct Facts {
     pub gaps: Vec<String>,
 }
 
-pub struct Options {
-    /// How long to watch counters.
-    pub window: Duration,
-    /// Measure the size of known caches even when the disk is not full.
-    pub caches: bool,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Options { window: Duration::from_millis(1000), caches: false }
-    }
+/// Everything that is compared with a later look.
+struct Sample {
+    at: Instant,
+    procs: Vec<Raw>,
+    counters: Counters,
+    net: Option<Vec<NetRaw>>,
 }
 
 /// Keeps handles open so repeated snapshots (`--watch`) stay cheap.
@@ -100,6 +95,9 @@ pub struct Collector {
     nets: Networks,
     facts: Facts,
     facts_at: Instant,
+    /// The end of the previous look is the start of the next one.
+    last: Option<Sample>,
+    caches: Option<(Instant, Vec<Cache>)>,
 }
 
 impl Collector {
@@ -109,26 +107,30 @@ impl Collector {
         sys.refresh_cpu_list(CpuRefreshKind::nothing().with_usage());
         let disks = Disks::new_with_refreshed_list().unwrap_or_else(|_| Disks::new().expect("empty disk list"));
         let nets = Networks::new_with_refreshed_list().unwrap_or_else(|_| Networks::new().expect("empty network list"));
-        Collector { sys, disks, nets, facts: facts.join().unwrap_or_default(), facts_at: Instant::now() }
+        Collector { sys, disks, nets, facts: facts.join().unwrap_or_default(), facts_at: Instant::now(), last: None, caches: None }
     }
 
-    pub fn snapshot(&mut self, opts: &Options) -> Snapshot {
-        if self.facts_at.elapsed() > Duration::from_secs(15) {
+    fn sample(&mut self) -> Sample {
+        let procs = platform::processes(&mut self.sys);
+        Sample { at: Instant::now(), procs, counters: platform::counters(), net: platform::net_counters() }
+    }
+
+    /// Watches the computer for `window`, or for what is left of it since the previous snapshot.
+    pub fn snapshot(&mut self, window: Duration) -> Snapshot {
+        if self.facts_at.elapsed() > Duration::from_secs(30) {
             self.facts = platform::facts();
             self.facts_at = Instant::now();
         }
-        self.sys.refresh_cpu_usage();
-        self.disks.refresh(true);
-        self.nets.refresh(true);
-        let start = Instant::now();
-        let before = platform::processes(&mut self.sys);
-        let c0 = platform::counters();
-        let net0 = platform::net_counters();
-        std::thread::sleep(opts.window);
-        let after = platform::processes(&mut self.sys);
-        let window = start.elapsed().as_secs_f64();
-        let c1 = platform::counters();
-        let net1 = platform::net_counters();
+        let first = self.last.take().filter(|s| s.at.elapsed() < window * 2).unwrap_or_else(|| {
+            self.sys.refresh_cpu_usage();
+            self.disks.refresh(true);
+            self.nets.refresh(true);
+            self.sample()
+        });
+        std::thread::sleep(window.saturating_sub(first.at.elapsed()));
+        let second = self.sample();
+        let window = (second.at - first.at).as_secs_f64();
+        let (c0, c1) = (&first.counters, &second.counters);
         self.sys.refresh_cpu_usage();
         self.sys.refresh_memory_specifics(MemoryRefreshKind::everything());
         self.disks.refresh(true);
@@ -175,13 +177,18 @@ impl Collector {
             pressure: self.facts.pressure,
             stalled: stall(c0.mem_stall, c1.mem_stall, window),
         };
-        snap.disks = self.disk_list(window, &c0, &c1);
-        snap.network = self.network(window, net0, net1);
-        (snap.processes, snap.host_apps) = processes(before, after, window);
+        snap.disks = self.disk_list(window, c0, c1);
+        snap.network = self.network(window, first.net.as_deref(), second.net.as_deref());
+        (snap.processes, snap.host_apps) = processes(&first.procs, second.procs.clone(), window);
         let low = snap.system_disk().is_some_and(|d| d.used_pct() > 85.0 || d.free < 20 * GB);
-        if opts.caches || low {
-            snap.caches = crate::fix::measure_caches(Duration::from_millis(700));
+        if low {
+            // Walking through big folders is real work, so the live view does it rarely.
+            if self.caches.as_ref().is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(120)) {
+                self.caches = Some((Instant::now(), crate::fix::measure_caches(Duration::from_millis(700))));
+            }
+            snap.caches = self.caches.as_ref().map(|(_, c)| c.clone()).unwrap_or_default();
         }
+        self.last = Some(second);
         snap
     }
 
@@ -226,7 +233,7 @@ impl Collector {
         disks
     }
 
-    fn network(&self, window: f64, before: Option<Vec<NetRaw>>, after: Option<Vec<NetRaw>>) -> Network {
+    fn network(&self, window: f64, before: Option<&[NetRaw]>, after: Option<&[NetRaw]>) -> Network {
         // Virtual interfaces repeat traffic already counted on the real one.
         let real = |n: &str| {
             !["lo", "utun", "bridge", "docker", "veth", "br-", "virbr", "tun", "tap", "vmenet", "awdl", "llw"]
@@ -237,15 +244,12 @@ impl Collector {
             self.nets.iter().filter(|(n, _)| real(&n.to_string_lossy())).map(|(_, d)| f(d)).sum::<u64>() as f64 / window
         };
         let mut net = Network { rx: sum(|d| d.received()), tx: sum(|d| d.transmitted()), procs: vec![] };
-        let counters = match (before, after) {
-            (Some(a), Some(b)) => Some((a, b, window)),
+        net.procs = match (before, after) {
+            (Some(a), Some(b)) => net_rates(a, b, window),
             // Finding the culprit costs an extra second on some systems, so only do it when there is one.
-            _ if net.rx + net.tx > NOTABLE_TRAFFIC => platform::net_probe(),
-            _ => None,
+            _ if net.rx + net.tx > NOTABLE_TRAFFIC => platform::net_probe().map(|(a, b, secs)| net_rates(&a, &b, secs)).unwrap_or_default(),
+            _ => vec![],
         };
-        if let Some((a, b, secs)) = counters {
-            net.procs = net_rates(a, b, secs);
-        }
         net
     }
 }
@@ -265,15 +269,19 @@ pub(crate) struct NetRaw {
     pub tx: u64,
 }
 
-fn net_rates(before: Vec<NetRaw>, after: Vec<NetRaw>, secs: f64) -> Vec<NetProc> {
-    let old: HashMap<u32, (u64, u64)> = before.into_iter().map(|n| (n.pid, (n.rx, n.tx))).collect();
+fn net_rates(before: &[NetRaw], after: &[NetRaw], secs: f64) -> Vec<NetProc> {
+    let old: HashMap<u32, (u64, u64)> = before.iter().map(|n| (n.pid, (n.rx, n.tx))).collect();
     let mut procs: Vec<NetProc> = after
-        .into_iter()
+        .iter()
         .filter_map(|n| {
             // A process that appeared mid-window reports its lifetime total, which is not a rate.
             let (rx, tx) = *old.get(&n.pid)?;
-            let p =
-                NetProc { pid: n.pid, name: n.name, rx: n.rx.saturating_sub(rx) as f64 / secs, tx: n.tx.saturating_sub(tx) as f64 / secs };
+            let p = NetProc {
+                pid: n.pid,
+                name: n.name.clone(),
+                rx: n.rx.saturating_sub(rx) as f64 / secs,
+                tx: n.tx.saturating_sub(tx) as f64 / secs,
+            };
             (p.rx + p.tx > 1024.0).then_some(p)
         })
         .collect();
@@ -283,10 +291,10 @@ fn net_rates(before: Vec<NetRaw>, after: Vec<NetRaw>, secs: f64) -> Vec<NetProc>
 }
 
 /// The processes, and the apps we are running inside.
-fn processes(before: Vec<Raw>, after: Vec<Raw>, window: f64) -> (Vec<Proc>, Vec<String>) {
+fn processes(before: &[Raw], after: Vec<Raw>, window: f64) -> (Vec<Proc>, Vec<String>) {
     let me = std::process::id();
     let parent = after.iter().find(|r| r.pid == me).map(|r| r.ppid);
-    let old: HashMap<u32, Raw> = before.into_iter().map(|r| (r.pid, r)).collect();
+    let old: HashMap<u32, &Raw> = before.iter().map(|r| (r.pid, r)).collect();
     let mut shared: HashMap<u32, u64> = HashMap::new();
     let mut procs: Vec<Proc> = after
         .into_iter()
