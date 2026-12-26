@@ -55,6 +55,27 @@ jobs:
           pacman -U --noconfirm whyslow-bin-*.pkg.tar.zst
           whyslow
 
+  distributions:
+    name: other Linux systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          try() {
+            echo "::group::$1"
+            docker run --rm -v "$PWD/install.sh:/install.sh:ro" "$1" sh -euc "$2 sh /install.sh; ~/.local/bin/whyslow; ~/.local/bin/whyslow doctor"
+            echo "::endgroup::"
+          }
+          try alpine ""
+          try fedora ""
+          try debian:11-slim "apt-get -qq update; apt-get -qq install -y curl ca-certificates > /dev/null;"
+          try rockylinux:8 ""
+          try opensuse/leap ""
+
   cargo:
     name: Cargo
     runs-on: ubuntu-latest
