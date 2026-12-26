@@ -378,7 +378,8 @@ pub(crate) fn is_tab(args: &[String]) -> bool {
 
 pub fn is_renderer(p: &Proc) -> bool {
     let n = p.name.to_lowercase();
-    n.contains("(renderer)") || n.contains("webcontent") || n == "web content" || n.starts_with("isolated web co")
+    // "Google Chrome Helper (Renderer)", or "(Aperitif Renderer)" since version 159.
+    n.ends_with("renderer)") || n.contains("webcontent") || n == "web content" || n.starts_with("isolated web co")
 }
 
 /// Groups processes by app, biggest memory first.
@@ -414,6 +415,13 @@ pub fn is_public_name(app: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chrome_may_rename_its_helpers() {
+        let named = |name: &str| is_renderer(&Proc { name: name.into(), ..Default::default() });
+        assert!(named("Google Chrome Helper (Renderer)") && named("Google Chrome Helper (Aperitif Renderer)"));
+        assert!(!named("Google Chrome Helper (Aperitif)") && !named("Google Chrome Helper (GPU)"));
+    }
 
     #[test]
     fn tabs_are_recognised() {

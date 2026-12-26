@@ -142,7 +142,7 @@ if in_ci:
             print(f"There is no {name} here.")
             continue
         profile = tempfile.mkdtemp()
-        flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"] if name == "Chrome" else ["-no-remote", "-profile", profile]
+        flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"] if name == "Chrome" else ["-no-remote", "-profile", profile]
         browser = subprocess.Popen([*screen, path, *flags, *pages], stderr=subprocess.DEVNULL)
         time.sleep(40)  # the first start on a fresh machine takes long
         _, output = fix("browser-bloat", "browser_pages = 5", [(rf"Quit {name}.*\[y/N\]", "y\n")])
