@@ -28,7 +28,7 @@ Short log of choices made while building whyslow, newest at the bottom of each s
 - **D5. Slow-changing facts are read before the one-second measuring window**, so our own helper commands do not show up as CPU load.
 - **D6. `nettop` (macOS) runs only when there is notable traffic.** It costs over one CPU second.
 - **D7. Leak detection needs a longer look than the default run.** A diagnosis must finish in under 3 seconds, but a 5 second sample is the minimum for spotting growth. So growth is measured by `--deep` (5 seconds), by `--watch`, and against the previous run saved on disk.
-- **D8. App memory avoids double counting.** Summing RSS over forty Chrome processes counts the shared parts forty times. macOS uses the physical footprint, Linux counts shared pages once per app, Windows uses private bytes.
+- **D8. App memory avoids double counting.** Summing RSS over forty Chrome processes counts the shared parts forty times. macOS uses the physical footprint, Linux counts shared pages once per app and adds what the app has in swap, Windows uses private bytes.
 - **D9. Memory is shown in binary units and disks in decimal units**, matching what each operating system shows for them.
 
 ## Rules

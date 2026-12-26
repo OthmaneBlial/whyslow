@@ -11,7 +11,7 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 | low | Windows always gets the colours for a dark terminal. |
 | low | Nobody has run whyslow on a physical Linux or Windows computer yet. CI runs it on real, but virtual, machines. |
 
-## Review 2, 2026-12-26 16:20
+## Review 2, 2026-12-26 16:10
 
 This time whyslow had to fix things for real, on computers where that doesn't matter, and once while this Mac rendered a video on all cores.
 
@@ -23,6 +23,7 @@ This time whyslow had to fix things for real, on computers where that doesn't ma
 | medium | On Linux only the first copy of a program got the stop signal when it ran several times. | Fixed. The others follow after three seconds. |
 | medium | A Python script on a Mac "can ask you to save first". It can't. | Fixed. |
 | medium | The rules for a full disk ignored a lower `disk_percent` when looking for caches to clear. | Fixed. |
+| medium | On Linux the memory of an app did not include what it has in swap, so the biggest app could be missed on a computer that is swapping. | Fixed. |
 | low | Scripts in a folder with a version number were called "1.0.169 (node)". | Fixed. They get the name of the folder above. |
 | low | `whyslow doctor --plain` was an error. | Fixed. |
 | low | The snail at the bottom of the website covered text on phones. | It is half the size there. |

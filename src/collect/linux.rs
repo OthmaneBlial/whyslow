@@ -194,6 +194,8 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
     // SAFETY: getuid and sysconf cannot fail for these arguments.
     let (me, page) = unsafe { (libc::getuid(), libc::sysconf(libc::_SC_PAGESIZE) as u64) };
+    let meminfo = read("/proc/meminfo").unwrap_or_default();
+    let swapping = kilobytes(&meminfo, "SwapFree:") < kilobytes(&meminfo, "SwapTotal:");
     sys.processes()
         .values()
         .filter(|p| p.thread_kind().is_none())
@@ -203,6 +205,8 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
             let cmd: Vec<String> = p.cmd().iter().map(|a| a.to_string_lossy().into_owned()).collect();
             let statm = read_to_string(format!("/proc/{pid}/statm")).unwrap_or_default();
             let shared = statm.split(' ').nth(2).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0) * page;
+            // What an app has in swap comes back too when it quits, and the biggest app may be mostly there.
+            let status = if swapping { read_to_string(format!("/proc/{pid}/status")).unwrap_or_default() } else { String::new() };
             let disk = p.disk_usage();
             Raw {
                 pid,
@@ -211,7 +215,7 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
                 script: apps::is_interpreter(&name).then(|| apps::script_name(&cmd)).flatten(),
                 renderer: cmd.iter().any(|a| a == "--type=renderer"),
                 name,
-                mem: p.memory(),
+                mem: p.memory() + kilobytes(&status, "VmSwap:"),
                 shared,
                 cpu_time_s: p.accumulated_cpu_time() as f64 / 1000.0,
                 age_s: p.run_time(),
@@ -229,6 +233,11 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
             }
         })
         .collect()
+}
+
+/// The value of a line like "VmSwap:     1234 kB", in bytes. Zero if there is none.
+fn kilobytes(text: &str, key: &str) -> u64 {
+    text.lines().find_map(|l| l.strip_prefix(key)?.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0) * KB
 }
 
 pub(crate) fn counters() -> Counters {
@@ -341,6 +350,8 @@ mod tests {
 
     #[test]
     fn reads_proc_files() {
+        assert_eq!(kilobytes("VmRSS:\t    2048 kB\nVmSwap:\t    1024 kB\n", "VmSwap:"), MB);
+        assert_eq!(kilobytes("", "VmSwap:"), 0);
         let line = " 259       2 nvme0n1p2 100 0 2000 30 50 0 1000 20 0 440 50 0 0 0 0";
         assert_eq!(parse_diskstat(line), Some(("nvme0n1p2".into(), [440, 1_024_000, 512_000])));
         assert_eq!(parse_iowait("cpu  10 0 10 60 20 0 0 0 0 0\ncpu0 1 1 1"), Some((20, 100)));
