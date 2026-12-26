@@ -11,4 +11,4 @@ expression: "report::render(&d, &Style::plain(80), false)"
   It isn't slow right now. If a website feels slow, blame the website. If it
   comes and goes, keep `whyslow --watch` open and catch it in the act.
 
-  Checked 36 rules in 1.0 s. Nothing left this computer.
+  Checked 42 rules in 1.0 s. Nothing left this computer.

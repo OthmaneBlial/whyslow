@@ -16,6 +16,7 @@ expression: "report::rule_list(&Style::plain(80))"
   container-limits    Your container is hitting its limits
   cpu-capped          The processor isn't allowed to go fast
   power-saver         Power saving is on
+  weak-charger        The charger is too weak
   low-battery         The battery is almost empty
   disk-full           The disk is almost full
   disk-busy           The disk can't keep up
@@ -25,6 +26,7 @@ expression: "report::rule_list(&Style::plain(80))"
   indexer-running     The system is indexing your files
   antivirus-scan      A security scan is running
   backup-running      A backup is running
+  log-flood           Something floods the system log
   cloud-sync          Cloud storage is syncing
   photo-analysis      Your photos are being analysed
   software-update     An update is being installed
@@ -35,7 +37,11 @@ expression: "report::rule_list(&Style::plain(80))"
   single-core-limit   One app is waiting for one core
   load-high           Programs are queueing up
   compositor-busy     Drawing the screen is hard work
+  gpu-busy            The graphics chip is maxed out
+  process-storm       Something keeps starting programs
+  intel-app           An app is made for another processor
   network-hog         Something is using your internet connection
+  weak-wifi           The Wi-Fi signal is weak
   startup-bloat       Too many things start with the computer
   zombies             Dead processes are piling up
   long-uptime         It hasn't been restarted in weeks

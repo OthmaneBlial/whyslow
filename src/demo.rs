@@ -37,7 +37,7 @@ pub fn healthy(os: Os) -> Snapshot {
             system: true,
             ..Default::default()
         }],
-        power: Power { on_battery: Some(false), battery: Some(100.0), saver: Some(false), profile: None },
+        power: Power { on_battery: Some(false), battery: Some(100.0), saver: Some(false), ..Default::default() },
         ..Default::default()
     };
     add(&mut s, "launchd", "/sbin/launchd", 20, 0.0);

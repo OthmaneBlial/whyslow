@@ -15,7 +15,7 @@ Goals: start in under 300 ms, diagnose in under 3 s. Measured with `python3 scri
 
 1.0 s of the diagnosis (5.0 s with `--deep`) is whyslow watching the counters, on purpose. The rest is mostly waiting for system tools like `vm_stat`. The program is 3.3 MB, without any other files.
 
-`whyslow --watch` keeps about 5% of one core busy (1.55 s of processor time in 30 s, helper tools included). It looks every two seconds.
+`whyslow --watch` keeps about 7% of one core busy (1.99 s of processor time in 30 s, helper tools included). It looks every two seconds.
 
 ## GitHub's Linux and Windows machines
 

@@ -7,7 +7,7 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 The first release.
 
 - Tells you why your computer is slow, in plain English, in about one second.
-- 36 rules: swapping, memory leaks, browser tabs, runaway programs, full disks, heat, power saving, indexing, backups, Docker, startup items and more. `whyslow --explain list` shows them all.
+- 42 rules: swapping, memory leaks, browser tabs, runaway programs, full disks, heat, power saving, indexing, backups, Docker, startup items and more. `whyslow --explain list` shows them all.
 - Offers fixes and asks before each one. `--dry-run` shows what they would do.
 - `--watch` keeps watching, for slowness that comes and goes.
 - `--compare` shows what got better since your last run.

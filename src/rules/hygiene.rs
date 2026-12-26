@@ -16,6 +16,16 @@ pub const RULES: &[Rule] = &[
         check: network,
     },
     Rule {
+        id: "weak-wifi",
+        title: "The Wi-Fi signal is weak",
+        meaning: "Your computer can barely hear the router, so everything that comes from the internet takes longer. Pages that load slowly are easy to mistake for a slow computer.",
+        detects: "Linux only: a signal of thresholds.wifi_dbm (default -75 dBm) or lower. macOS and Windows take too long to answer this question.",
+        advice: "Move closer to the router, or use a cable.",
+        roast: "Your laptop and your router are in a long-distance relationship.",
+        hides: &[],
+        check: weak_wifi,
+    },
+    Rule {
         id: "startup-bloat",
         title: "Too many things start with the computer",
         meaning: "Every one of these programs starts when you log in and stays in the background. Each costs a little; together they slow down every start and every day.",
@@ -67,6 +77,20 @@ fn network(c: &Ctx) -> Option<Hit> {
         Some(a) => hit.app(a).fix(c.quit(a)),
         None => hit,
     })
+}
+
+fn weak_wifi(c: &Ctx) -> Option<Hit> {
+    let dbm = c.snap.network.wifi_dbm.filter(|d| *d as f64 <= c.cfg.thresholds.wifi_dbm)?;
+    Some(
+        Hit::new(if dbm <= -82.0 { Medium } else { Low }, 75, "Your Wi-Fi signal is weak")
+            .proof(format!("Signal: {dbm:.0} dBm (-50 is great, -80 is poor)"))
+            .proof("Slows down the internet, not the computer")
+            .fix(Fix::guide(
+                "Get a better signal",
+                "faster pages and calls",
+                &["Move closer to the router, or take away what is in between.", "A network cable beats any Wi-Fi."],
+            )),
+    )
 }
 
 fn startup(c: &Ctx) -> Option<Hit> {

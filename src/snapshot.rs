@@ -22,6 +22,10 @@ pub struct Snapshot {
     /// How long CPU, disk and network counters were watched.
     pub window_s: f64,
     pub cpu: Cpu,
+    /// Percent of time the graphics chip was busy.
+    pub gpu: Option<f32>,
+    /// Programs started per second, however short they lived.
+    pub spawned: Option<f32>,
     pub thermal: Thermal,
     pub memory: Memory,
     pub disks: Vec<Disk>,
@@ -152,6 +156,8 @@ impl Disk {
 #[serde(default)]
 pub struct Power {
     pub on_battery: Option<bool>,
+    /// The battery empties although a charger is connected.
+    pub draining: Option<bool>,
     pub battery: Option<f32>,
     pub saver: Option<bool>,
     /// Name of the active power profile, e.g. "power-saver" or "powersave governor".
@@ -163,6 +169,8 @@ pub struct Power {
 pub struct Network {
     pub rx: f64,
     pub tx: f64,
+    /// Signal strength in dBm: -50 is great, -80 is poor (Linux).
+    pub wifi_dbm: Option<f32>,
     pub procs: Vec<NetProc>,
 }
 
@@ -244,6 +252,10 @@ pub struct Proc {
     /// Percent of one core, so 200 means two full cores.
     pub cpu: f32,
     pub cpu_time_s: f64,
+    /// Percent of the graphics chip (macOS).
+    pub gpu: f32,
+    /// Built for another processor and translated while it runs (Rosetta).
+    pub translated: bool,
     pub age_s: u64,
     pub read: f64,
     pub write: f64,

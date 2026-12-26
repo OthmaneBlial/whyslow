@@ -99,6 +99,7 @@ const PROTECTED: &[&str] = &[
     "sddm",
     "lightdm",
     "gnome-session-binary",
+    "gnome-session-service",
     "ksmserver",
     "sshd",
     "system",
@@ -173,7 +174,8 @@ pub fn is_protected(app: &App, host_apps: &[String]) -> bool {
         || app.procs.iter().any(|p| {
             let n = p.name.to_lowercase();
             let n = n.strip_suffix(".exe").unwrap_or(&n);
-            p.pid <= 1 || PROTECTED.contains(&n) || TERMINALS.contains(&n) || system_path(p)
+            let listed = PROTECTED.iter().chain(TERMINALS).any(|known| *known == n || crate::apps::cut_off(known, n));
+            p.pid <= 1 || listed || system_path(p)
         })
 }
 

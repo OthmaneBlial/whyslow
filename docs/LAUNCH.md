@@ -62,7 +62,7 @@ Never ask anybody for upvotes. [Hacker News](https://news.ycombinator.com/newsgu
 
 > top and htop show me hundreds of processes, but I still have to work out what they mean. whyslow watches the computer for one second and prints sentences: "Chrome uses 6.2 GB and you're swapping 3.1 GB", with the evidence, how sure it is, and a fix that only runs after a y.
 >
-> It adds helper processes up into apps, because 48 rows of "Google Chrome Helper (Renderer)" don't tell you anything. Then 36 plain rules look at a snapshot. There is no model involved. A snapshot is a JSON file, so every rule has a test with a fake sick computer, and a bug report from somebody else's machine can be replayed on mine.
+> It adds helper processes up into apps, because 48 rows of "Google Chrome Helper (Renderer)" don't tell you anything. Then 42 plain rules look at a snapshot. There is no model involved. A snapshot is a JSON file, so every rule has a test with a fake sick computer, and a bug report from somebody else's machine can be replayed on mine.
 >
 > Things that turned out harder than expected:
 >
@@ -70,6 +70,7 @@ Never ask anybody for upvotes. [Hacker News](https://news.ycombinator.com/newsgu
 > - 7 GB of swap can be harmless. What matters is whether it moves.
 > - On Fedora, swap is compressed memory (zram) and never touches the disk. The first version got that wrong.
 > - On cloud machines the root disk is called /dev/root, which no kernel statistic knows.
+> - A script that starts 400 programs per second is invisible in top, because each one is gone before top looks. macOS hands out process numbers in order, so the numbers of whyslow's own two child processes tell how many were started in between.
 >
 > One Rust binary, 3 to 4 MB. No root, no telemetry, no networking code. macOS, Linux and Windows. `whyslow --demo` shows an invented laptop if yours is fine.
 >
@@ -103,7 +104,7 @@ Only if the current rules allow it, see above.
 
 **Title:** whyslow: a CLI that explains why a computer is slow, with rules as data and snapshots as tests
 
-> The design may be more interesting than the tool. A collector turns the machine into a plain `Snapshot` (serde). 36 rules are entries in a table, `fn(&Ctx) -> Option<Hit>`, that never touch the system. So the tests run every rule against a healthy fake computer, break one thing, and check that the right rule comes out on top.
+> The design may be more interesting than the tool. A collector turns the machine into a plain `Snapshot` (serde). 42 rules are entries in a table, `fn(&Ctx) -> Option<Hit>`, that never touch the system. So the tests run every rule against a healthy fake computer, break one thing, and check that the right rule comes out on top.
 >
 > - `sysinfo` for the basics, and `/proc`, `/sys`, `vm_stat`, `pmset` and a few Win32 calls for the rest: swap traffic, pressure stalls, throttling, startup items
 > - `ratatui` for the live view and `resvg` for the picture you can share
@@ -187,7 +188,7 @@ With `whyslow-launch-vertical.mp4`:
 
 > Hi! Activity Monitor told me that 577 processes were running. It didn't tell me that 48 of them were one browser, or that my disk was too full to swap.
 >
-> whyslow does. It checks 36 known causes and explains the ones that matter, in sentences, with a fix that waits for your yes.
+> whyslow does. It checks 42 known causes and explains the ones that matter, in sentences, with a fix that waits for your yes.
 >
 > Try `whyslow --demo` if your computer is annoyingly healthy, or the terminal on the website if you don't want to install anything. And please tell me what it got wrong.
 
@@ -228,7 +229,7 @@ Your account has to be a personal one, and new accounts can't post right away ([
 >
 > ### Rules beat a language model here
 >
-> The obvious thing in 2026 would be to send the process list to a language model. I didn't, for three reasons: the list is private, the answer has to arrive in a second, and I want to be able to write a test that fails when it is wrong. There are 36 rules, each a small function that looks at a snapshot. The tests build a healthy computer, break one thing, and check that the right rule comes out on top.
+> The obvious thing in 2026 would be to send the process list to a language model. I didn't, for three reasons: the list is private, the answer has to arrive in a second, and I want to be able to write a test that fails when it is wrong. There are 42 rules, each a small function that looks at a snapshot. The tests build a healthy computer, break one thing, and check that the right rule comes out on top.
 >
 > [Optional: how you worked with Claude Code on this, what it did well, and what you had to correct.]
 >

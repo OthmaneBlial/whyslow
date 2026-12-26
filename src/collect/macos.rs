@@ -7,6 +7,7 @@ use crate::snapshot::*;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::Path;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use sysinfo::System;
 
@@ -20,7 +21,7 @@ pub(crate) fn facts() -> Facts {
         let pressure = run("/usr/sbin/sysctl", &["-n", "kern.memorystatus_vm_pressure_level"]);
 
         let level = thermal.join().ok().flatten().and_then(|t| t.split_whitespace().last()?.parse().ok());
-        let (on_battery, battery) = battery.join().ok().flatten().map(|b| parse_battery(&b)).unwrap_or_default();
+        let battery = battery.join().ok().flatten().map(|b| parse_battery(&b)).unwrap_or_default();
         let settings = settings.join().ok().flatten().unwrap_or_default();
         let setting = |key: &str| settings.lines().find_map(|l| l.trim().strip_prefix(key)?.split_whitespace().next().map(str::to_string));
         let saver = setting("lowpowermode").map(|v| v == "1").or_else(|| setting("powermode").map(|v| v == "1"));
@@ -30,7 +31,7 @@ pub(crate) fn facts() -> Facts {
         }
         Facts {
             thermal: Thermal { level, ..Default::default() },
-            power: Power { on_battery, battery, saver, profile: saver.filter(|s| *s).map(|_| "Low Power Mode".into()) },
+            power: Power { saver, profile: saver.filter(|s| *s).map(|_| "Low Power Mode".into()), ..battery },
             pressure: pressure.and_then(|p| match p.trim() {
                 "1" => Some(Pressure::Normal),
                 "2" => Some(Pressure::Warn),
@@ -45,11 +46,13 @@ pub(crate) fn facts() -> Facts {
     })
 }
 
-fn parse_battery(text: &str) -> (Option<bool>, Option<f32>) {
-    let on_battery = text.contains("Battery Power");
-    let percent = text.split_whitespace().find_map(|w| w.strip_suffix("%;")?.parse().ok());
+fn parse_battery(text: &str) -> Power {
+    let battery: Option<f32> = text.split_whitespace().find_map(|w| w.strip_suffix("%;")?.parse().ok());
     // Desktops have no battery line at all.
-    (percent.map(|_| on_battery), percent)
+    let Some(battery) = battery else { return Power::default() };
+    let on_battery = text.contains("Battery Power");
+    let draining = !on_battery && text.contains("; discharging");
+    Power { on_battery: Some(on_battery), battery: Some(battery), draining: Some(draining), ..Default::default() }
 }
 
 fn vm_stat(text: &str, key: &str) -> Option<u64> {
@@ -100,7 +103,9 @@ fn starts_by_itself(text: &str) -> bool {
 
 pub(crate) fn processes(_: &mut System) -> Vec<Raw> {
     let me = unsafe { libc::getuid() };
-    let Some(out) = run("/bin/ps", &["-Axo", "pid=,ppid=,uid=,stat=,etime=,time=,rss=,comm="]) else { return vec![] };
+    let graphics = std::thread::spawn(|| run("/usr/sbin/ioreg", &["-r", "-l", "-w0", "-c", "IOAccelerator"]));
+    let Some(out) = run("/bin/ps", &["-Axo", "pid=,ppid=,uid=,flags=,stat=,etime=,time=,rss=,comm="]) else { return vec![] };
+    let graphics = graphics.join().ok().flatten().map(|t| gpu_time(&t)).unwrap_or_default();
     let mut procs: Vec<Raw> = out.lines().filter_map(|l| parse_ps(l, me)).collect();
     for p in procs.iter_mut().filter(|p| p.mine) {
         if let Some(usage) = rusage(p.pid) {
@@ -109,8 +114,24 @@ pub(crate) fn processes(_: &mut System) -> Vec<Raw> {
             p.written = usage.ri_diskio_byteswritten;
         }
     }
+    for p in &mut procs {
+        p.gpu_ns = graphics.get(&p.pid).copied().unwrap_or(0);
+    }
     name_scripts(&mut procs);
     procs
+}
+
+/// Nanoseconds of graphics work per process, from the driver's list of its clients.
+fn gpu_time(ioreg: &str) -> HashMap<u32, u64> {
+    let mut times = HashMap::new();
+    for client in ioreg.split("+-o ") {
+        let pid = client.split_once("\"IOUserClientCreator\" = \"pid ").and_then(|(_, rest)| rest.split_once(',')?.0.parse().ok());
+        let Some(pid) = pid else { continue };
+        let used = client.split("\"accumulatedGPUTime\"=").skip(1);
+        *times.entry(pid).or_default() +=
+            used.filter_map(|u| u.split(|c: char| !c.is_ascii_digit()).next()?.parse::<u64>().ok()).sum::<u64>();
+    }
+    times
 }
 
 fn parse_ps(line: &str, me: u32) -> Option<Raw> {
@@ -124,6 +145,8 @@ fn parse_ps(line: &str, me: u32) -> Option<Raw> {
     let pid = next()?.parse().ok()?;
     let ppid = next()?.parse().ok()?;
     let uid: u32 = next()?.parse().ok()?;
+    // P_TRANSLATED from sys/proc.h: Rosetta runs this one.
+    let translated = u32::from_str_radix(next()?, 16).ok()? & 0x2_0000 != 0;
     let stat = next()?;
     let age_s = clock(next()?)? as u64;
     let cpu_time_s = clock(next()?)?;
@@ -136,7 +159,7 @@ fn parse_ps(line: &str, me: u32) -> Option<Raw> {
         _ => State::Normal,
     };
     let name = exe.rsplit('/').next()?.to_string();
-    Some(Raw { pid, ppid, name, exe, mem: rss * KB, cpu_time_s, age_s, state, mine: uid == me, ..Default::default() })
+    Some(Raw { pid, ppid, name, exe, mem: rss * KB, cpu_time_s, translated, age_s, state, mine: uid == me, ..Default::default() })
 }
 
 /// "72:34.13", "01:02:03" and "3-01:02:03" in seconds.
@@ -174,8 +197,11 @@ fn rusage(pid: u32) -> Option<libc::rusage_info_v2> {
 }
 
 pub(crate) fn counters() -> Counters {
-    let vm = run("/usr/bin/vm_stat", &[]).unwrap_or_default();
-    Counters { swap_in: vm_stat(&vm, "Swapins"), swap_out: vm_stat(&vm, "Swapouts"), ..Default::default() }
+    // Process numbers are handed out one after the other, so our own newest child tells how many there were.
+    let child = Command::new("/usr/bin/vm_stat").stdin(Stdio::null()).stdout(Stdio::piped()).spawn().ok();
+    let spawned = child.as_ref().map(|c| c.id() as u64);
+    let vm = child.and_then(|c| Some(String::from_utf8_lossy(&c.wait_with_output().ok()?.stdout).into_owned())).unwrap_or_default();
+    Counters { spawned, swap_in: vm_stat(&vm, "Swapins"), swap_out: vm_stat(&vm, "Swapouts"), ..Default::default() }
 }
 
 pub(crate) fn net_counters() -> Option<Vec<NetRaw>> {
@@ -234,12 +260,25 @@ mod tests {
 
     #[test]
     fn reads_ps_lines() {
-        let line = "  415     1    88 Ss   05-07:12:09 256:28.17  85056 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/Window Server";
+        let line = "  415     1    88  34004 Ss   05-07:12:09 256:28.17  85056 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/Window Server";
         let p = parse_ps(line, 501).unwrap();
         assert_eq!((p.pid, p.ppid, p.mine, p.mem), (415, 1, false, 85056 * KB));
+        assert!(p.translated && !parse_ps(&line.replace(" 34004 ", "  4004 "), 501).unwrap().translated);
         assert_eq!(p.name, "Window Server");
         assert_eq!(p.age_s, 5 * 86_400 + 7 * 3600 + 12 * 60 + 9);
         assert!((p.cpu_time_s - 15_388.17).abs() < 0.001);
+    }
+
+    #[test]
+    fn adds_up_graphics_time() {
+        let client = |pid: u32, usage: &str| {
+            format!(
+                "  +-o AGXDeviceUserClient  <class x>\n    {{\n      \"AppUsage\" = ({usage})\n      \"IOUserClientCreator\" = \"pid {pid}, Some App\"\n    }}\n"
+            )
+        };
+        let two = r#"{"API"="Metal","lastSubmittedTime"=9,"accumulatedGPUTime"=500},{"API"="Metal","accumulatedGPUTime"=42}"#;
+        let text = format!("+-o AGXAccelerator <x>\n{}{}{}", client(7, two), client(8, ""), client(7, r#"{"accumulatedGPUTime"=8}"#));
+        assert_eq!(gpu_time(&text), HashMap::from([(7, 550), (8, 0)]));
     }
 
     #[test]
@@ -248,8 +287,13 @@ mod tests {
             "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:   10.\nSwapins:     198749.\nSwapouts:    391050.\n";
         assert_eq!(vm_stat(vm, "Swapins"), Some(198_749 * 16384));
         let batt = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t17%; discharging; 1:02 remaining present: true";
-        assert_eq!(parse_battery(batt), (Some(true), Some(17.0)));
-        assert_eq!(parse_battery("Now drawing from 'AC Power'\n"), (None, None));
+        let state = |text: &str| {
+            let p = parse_battery(text);
+            (p.on_battery, p.battery, p.draining)
+        };
+        assert_eq!(state(batt), (Some(true), Some(17.0), Some(false)));
+        assert_eq!(state(&batt.replace("Battery Power", "AC Power")), (Some(false), Some(17.0), Some(true)));
+        assert_eq!(state("Now drawing from 'AC Power'\n"), (None, None, None));
     }
 
     #[test]

@@ -82,6 +82,10 @@ thresholds! {
     cpu_percent = 85.0,
     /// CPU use of a background service, in percent of one core
     background_cpu_percent = 40.0,
+    /// how busy the graphics chip may be
+    gpu_percent = 85.0,
+    /// programs started per second that hint at a script gone wild
+    new_processes_per_s = 100.0,
     /// how full the system disk may get
     disk_percent = 90.0,
     /// free space that is always too little, in GB
@@ -96,6 +100,8 @@ thresholds! {
     zombies = 20.0,
     /// days since the last restart
     uptime_days = 21.0,
+    /// Wi-Fi signal that counts as weak, in dBm
+    wifi_dbm = -75.0,
     /// network traffic that can make the internet feel slow, in MB per second
     network_mb_per_s = 5.0,
 }

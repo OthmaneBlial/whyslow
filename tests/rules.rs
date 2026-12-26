@@ -64,6 +64,27 @@ const CASES: &[(&str, Os, Break)] = &[
     ("compositor-busy", Os::Macos, |s| {
         add(s, "WindowServer", "/System/Library/WindowServer", 300, 120.0).mine = false;
     }),
+    ("gpu-busy", Os::Linux, |s| s.gpu = Some(97.0)),
+    ("gpu-busy", Os::Macos, |s| {
+        s.gpu = Some(99.0);
+        add(s, "ollama", "/Applications/Ollama.app/Contents/Resources/ollama", 900, 20.0).gpu = 93.0;
+    }),
+    ("process-storm", Os::Linux, |s| {
+        s.spawned = Some(310.0);
+        let parent = add(s, "bash", "/bin/bash", 5, 20.0).pid;
+        for _ in 0..3 {
+            let child = add(s, "date", "/bin/date", 1, 0.0);
+            (child.ppid, child.age_s) = (parent, 0);
+        }
+    }),
+    ("intel-app", Os::Macos, |s| {
+        add(s, "Oldie", "/Applications/Oldie.app/Contents/MacOS/Oldie", 300, 45.0).translated = true;
+    }),
+    ("log-flood", Os::Linux, |s| {
+        add(s, "systemd-journal", "/usr/lib/systemd/systemd-journald", 90, 85.0).mine = false;
+    }),
+    ("weak-charger", Os::Linux, |s| (s.power.battery, s.power.draining) = (Some(43.0), Some(true))),
+    ("weak-wifi", Os::Linux, |s| s.network.wifi_dbm = Some(-84.0)),
     ("indexer-running", Os::Macos, |s| {
         add(s, "mds_stores", "/System/Library/mds_stores", 200, 130.0).mine = false;
     }),

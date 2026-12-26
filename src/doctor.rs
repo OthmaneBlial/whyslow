@@ -41,6 +41,7 @@ pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
     );
     let heat = snap.thermal.level.is_some() || snap.thermal.throttled.is_some();
     line(measured(heat), "Heat", or_not(heat));
+    line(measured(snap.gpu.is_some()), "Graphics chip", or_not(snap.gpu.is_some()));
     let power = snap.power.saver.is_some();
     line(measured(power), "Power mode", or_not(power));
     line(measured(!snap.startup.is_empty()), "Startup items", format!("{} found", snap.startup.len()));

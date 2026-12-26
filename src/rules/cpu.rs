@@ -1,5 +1,5 @@
 use super::{Ctx, Hit, Rule, Severity::*};
-use crate::apps::Kind;
+use crate::apps::{App, Kind};
 use crate::fix::{self, Fix};
 use crate::fmt;
 use crate::snapshot::*;
@@ -74,6 +74,36 @@ pub const RULES: &[Rule] = &[
         roast: "Your computer spends its day drawing shadows around windows you aren't looking at.",
         hides: &[],
         check: compositor,
+    },
+    Rule {
+        id: "gpu-busy",
+        title: "The graphics chip is maxed out",
+        meaning: "The graphics chip draws everything you see. When an app keeps it busy, windows, scrolling and video stutter, even if the processor has nothing to do.",
+        detects: "The graphics chip is busy more than thresholds.gpu_percent (default 85%) of the time. macOS also says which app does it. On Linux this needs an AMD or Nvidia chip.",
+        advice: "Close games, 3D tools, local AI models, or browser tabs with heavy animations.",
+        roast: "Your graphics chip has seen things. All of them, sixty times a second.",
+        hides: &[],
+        check: gpu,
+    },
+    Rule {
+        id: "process-storm",
+        title: "Something keeps starting programs",
+        meaning: "A script or tool starts new programs all the time. Each one is gone in a blink, so no task manager shows it, but starting them costs more than running them.",
+        detects: "macOS and Linux: more than thresholds.new_processes_per_s (default 100) new programs per second, while nothing is being compiled.",
+        advice: "Look for a script without a pause in its loop, or a status bar or prompt that runs many small commands.",
+        roast: "Somewhere in there, a loop forgot to sleep. So now nobody sleeps.",
+        hides: &["load-high"],
+        check: process_storm,
+    },
+    Rule {
+        id: "intel-app",
+        title: "An app is made for another processor",
+        meaning: "This app was built for Intel Macs. Yours has an Apple chip, so its code gets translated before it can run. It works, but it costs speed and battery.",
+        detects: "macOS on Apple silicon: an app running through Rosetta uses 20% of a core or more.",
+        advice: "Install the Apple silicon or Universal version of the app.",
+        roast: "It needs an interpreter. For arithmetic.",
+        hides: &[],
+        check: translated,
     },
 ];
 
@@ -202,6 +232,74 @@ fn load_high(c: &Ctx) -> Option<Hit> {
         Hit::new(Medium, 60, format!("{load:.0} programs are queueing for {cores:.0} cores that aren't even busy"))
             .proof(format!("Load average {load:.1}, processor only {:.0}% busy", c.snap.cpu.total))
             .proof_if(c.snap.cpu.iowait.filter(|w| *w >= 2.0).map(|w| format!("{w:.0}% of the time was spent waiting for the disk"))),
+    )
+}
+
+fn gpu(c: &Ctx) -> Option<Hit> {
+    let busy = c.snap.gpu.filter(|b| *b as f64 >= c.cfg.thresholds.gpu_percent)?;
+    let share = |a: &App| a.procs.iter().map(|p| p.gpu).sum::<f32>();
+    let top = c.apps.iter().max_by(|a, b| share(a).total_cmp(&share(b))).filter(|a| share(a) >= busy * 0.5);
+    let headline = match top {
+        Some(a) => format!("{} keeps the graphics chip {busy:.0}% busy", fmt::capital(a.name)),
+        None => format!("The graphics chip is {busy:.0}% busy"),
+    };
+    let hit = Hit::new(if busy >= 95.0 { High } else { Medium }, 80, headline);
+    let hit = match top {
+        Some(a) => hit.app(a).proof(format!("{} alone uses {:.0}% of it", fmt::capital(a.name), share(a))).fix(c.quit(a)),
+        None => hit.proof("Measured by the graphics driver"),
+    };
+    Some(hit.proof("Windows, scrolling and video all wait for this chip").fix(Fix::guide(
+        "Give the graphics chip a break",
+        "smooth windows, scrolling and video",
+        &["Close games, 3D tools, local AI models and tabs with heavy animations.", "In a video call, turn off background effects."],
+    )))
+}
+
+fn process_storm(c: &Ctx) -> Option<Hit> {
+    let rate = c.snap.spawned.filter(|r| *r as f64 >= c.cfg.thresholds.new_processes_per_s)?;
+    if c.kind(Kind::Build).any(|a| a.cpu >= 50.0) {
+        return None; // compiling starts a program per file
+    }
+    // The newborns live too short to be listed, but some are always caught in the act.
+    let newborn = |a: &App| c.snap.processes.iter().filter(|p| p.age_s <= 1 && a.procs.iter().any(|q| q.pid == p.ppid)).count();
+    let app = c.apps.iter().filter(|a| a.procs.iter().all(|p| p.pid > 1)).map(|a| (newborn(a), a)).max_by_key(|(n, _)| *n);
+    let app = app.filter(|(n, _)| *n > 0).map(|(_, a)| a);
+    let hit = Hit::new(if rate >= 400.0 { High } else { Medium }, 80, format!("Something starts {rate:.0} programs per second"))
+        .proof("A quiet computer starts a handful")
+        .proof("They are gone too fast to show up in a task manager");
+    let hit = match app {
+        Some(a) => hit.app(a).proof(format!("Caught in the act: {}", a.name)),
+        None => hit,
+    };
+    Some(hit.fix(Fix::guide(
+        "Find the script that never pauses",
+        "gives the processor back",
+        &[
+            "Think of what runs in the background: a script in a loop, a status bar that calls commands, a file watcher.",
+            "Stop them one by one and run whyslow again.",
+        ],
+    )))
+}
+
+fn translated(c: &Ctx) -> Option<Hit> {
+    let busy = |a: &&App| a.main().translated && a.cpu >= 20.0;
+    let app = c.apps.iter().filter(busy).max_by(|a, b| a.cpu.total_cmp(&b.cpu))?;
+    Some(
+        Hit::new(
+            if app.cpu >= 100.0 { Medium } else { Low },
+            90,
+            format!("{} is made for Intel Macs, so yours has to translate it", fmt::capital(app.name)),
+        )
+        .app(app)
+        .proof(format!("Running through Rosetta and using {}", fmt::cores(app.cpu)))
+        .fix(Fix::guide(
+            "Get the Apple silicon version",
+            "the same app with less work",
+            &[
+                "Look for an Apple silicon or Universal download on the app's website.",
+                "In Activity Monitor, the Kind column shows which apps are Intel.",
+            ],
+        )),
     )
 }
 

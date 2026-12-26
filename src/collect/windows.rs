@@ -57,6 +57,7 @@ fn power() -> Power {
         battery: has_battery.then_some(status.battery_percent as f32),
         saver: (known || scheme.contains(BALANCED)).then_some(profile.is_some()),
         profile,
+        draining: None,
     }
 }
 
@@ -133,6 +134,8 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
                 age_s: p.run_time(),
                 read: disk.total_read_bytes,
                 written: disk.total_written_bytes,
+                gpu_ns: 0,
+                translated: false,
                 state: State::Normal,
                 mine: me.is_some() && p.user_id() == me.as_ref(),
             }

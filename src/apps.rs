@@ -17,6 +17,7 @@ pub enum Kind {
     Build,
     LanguageServer,
     Compositor,
+    Logger,
     Other,
 }
 
@@ -169,6 +170,7 @@ const KNOWN: &[(&str, Kind, &[&str])] = {
                 "copilot-language-server*",
             ],
         ),
+        ("the system log", Logger, &["syslogd", "logd", "systemd-journald", "rsyslogd", "syslog-ng"]),
         (
             "the window manager",
             Compositor,
@@ -213,7 +215,8 @@ const RENAMED: &[(&str, &str)] = &[
     ("claude", "Claude"),
 ];
 
-const INTERPRETERS: &[&str] = &["node", "python", "python3", "ruby", "java", "deno", "bun", "php", "perl", "electron"];
+const INTERPRETERS: &[&str] =
+    &["node", "python", "python3", "ruby", "java", "deno", "bun", "php", "perl", "electron", "bash", "sh", "dash", "zsh", "fish"];
 
 fn known(name: &str) -> Option<(&'static str, Kind)> {
     KNOWN.iter().find(|(_, _, names)| names.iter().any(|p| matches(p, name))).map(|(app, kind, _)| (*app, *kind))
@@ -221,9 +224,14 @@ fn known(name: &str) -> Option<(&'static str, Kind)> {
 
 fn matches(pattern: &str, name: &str) -> bool {
     match pattern.strip_suffix('*') {
-        Some(prefix) => name.starts_with(prefix),
-        None => pattern == name,
+        Some(prefix) => name.starts_with(prefix) || cut_off(prefix, name),
+        None => pattern == name || cut_off(pattern, name),
     }
+}
+
+/// Linux keeps only the first 15 characters of a process name.
+pub fn cut_off(full: &str, name: &str) -> bool {
+    name.len() == 15 && full.starts_with(name)
 }
 
 fn normal(name: &str) -> String {
@@ -275,8 +283,9 @@ pub fn script_name(args: &[String]) -> Option<String> {
         let arg = args.next()?;
         match arg.as_str() {
             "-m" | "-jar" => break args.next()?,
-            // The value after these flags is inline code or a path that would leak private details.
-            "-c" | "-e" | "--eval" | "-p" => return None,
+            // What follows is code, like in `bash -lc "..."` or `perl -ne "..."`, and may contain anything.
+            "--eval" | "-p" => return None,
+            a if a.starts_with('-') && !a.starts_with("--") && (a.contains('c') || a.ends_with('e')) => return None,
             a if a.starts_with('-') => continue,
             _ => break arg,
         }
@@ -399,6 +408,11 @@ mod tests {
         assert_eq!(s(&["node", ".."]), None);
         assert_eq!(s(&["node", "/x/node_modules/.bin/../vite/bin/vite.js"]).as_deref(), Some("vite"));
         assert_eq!(s(&["node", "-e", "secret()"]), None);
+        assert_eq!(s(&["bash", "/home/me/bin/sync.sh"]).as_deref(), Some("sync.sh"));
+        for code in [["bash", "-lc", "curl secret"], ["perl", "-ne", "secret"], ["java", "-cp", "/me/secret.jar"], ["sh", "-ce", "secret"]]
+        {
+            assert_eq!(s(&code), None, "{code:?}");
+        }
         assert_eq!(s(&["node"]), None);
         assert!(is_interpreter("python3.12") && !is_interpreter("pythonista"));
     }

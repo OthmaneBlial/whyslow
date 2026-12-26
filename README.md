@@ -61,7 +61,7 @@ Then type `whyslow`. No account, no settings, about one second.
 
 Activity Monitor, Task Manager and `top` show you hundreds of processes and wish you luck. You have to know that 48 rows called *Google Chrome Helper (Renderer)* are one browser, that 3 GB of swap is a problem but 3 GB of cache isn't, and that `mds_stores` will be done by lunchtime.
 
-whyslow knows that. It adds processes up into apps, checks [36 known causes](docs/RULES.md), and tells you which ones matter right now:
+whyslow knows that. It adds processes up into apps, checks [42 known causes](docs/RULES.md), and tells you which ones matter right now:
 
 ```
   Slow because:

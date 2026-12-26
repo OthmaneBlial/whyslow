@@ -23,7 +23,7 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 | high | whyslow could offer to quit "zsh" or a terminal it was not started from, for example inside tmux. That would close every shell at once. | Fixed. Terminals and shells are never offered. |
 | high | On Linux with zram, compressed memory was reported as swapping to the disk. | Fixed, with a test. |
 | medium | "It can ask you to save first" was promised on Linux too, where a stop signal gives no such guarantee. | Fixed in the program, the README and the website. |
-| medium | `--watch` used 16% of a processor core. A tool that complains about others should do better. | Fixed: 5%. Each look now starts where the last one ended, and the screen is only drawn when something changed. |
+| medium | `--watch` used 16% of a processor core. A tool that complains about others should do better. | Fixed: 7%. Each look now starts where the last one ended, and the screen is only drawn when something changed. |
 | medium | Turning off a startup item also stopped the running program without saying so. | Fixed. It only stops it from starting next time. |
 | medium | "Done" was printed even when the system refused to lower a program's priority. | Fixed. |
 | medium | Quitting a program that runs several times, like `node`, did not say that all copies stop. | Fixed. The description says how many. |

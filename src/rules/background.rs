@@ -64,6 +64,28 @@ pub const RULES: &[Rule] = &[
         },
     },
     Rule {
+        id: "log-flood",
+        title: "Something floods the system log",
+        meaning: "A program writes so many messages to the system log that writing them down has become work of its own. That usually means the program fails, tries again, and fails again, all day.",
+        detects: "syslogd, logd, journald or rsyslogd above thresholds.background_cpu_percent or 30 MB/s of disk traffic.",
+        advice: "Watch the log for a few seconds. The program that repeats itself is the one to update, restart or remove.",
+        roast: "One of your programs is keeping a diary, and it's having a very bad day.",
+        hides: &[],
+        check: |c| {
+            background(c, Kind::Logger, "is being flooded with messages", |c| {
+                let step = match c.snap.os {
+                    Os::Macos => "Open the Console app, press Start, and look for a program that repeats itself.",
+                    _ => "Run `journalctl -f` and look for a program that repeats itself.",
+                };
+                Fix::guide(
+                    "Find out who is complaining",
+                    "stops the flood at its source",
+                    &[step, "Then update, restart or remove that program."],
+                )
+            })
+        },
+    },
+    Rule {
         id: "cloud-sync",
         title: "Cloud storage is syncing",
         meaning: "A cloud drive is comparing, uploading or downloading files. Thousands of small files, like a code project inside a synced folder, keep it busy for hours.",

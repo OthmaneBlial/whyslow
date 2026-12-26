@@ -45,6 +45,16 @@ pub const RULES: &[Rule] = &[
         check: saver,
     },
     Rule {
+        id: "weak-charger",
+        title: "The charger is too weak",
+        meaning: "The charger delivers less power than your computer needs, so the battery empties although it is plugged in. Many laptops then slow the processor down to make up for it.",
+        detects: "macOS and Linux: a charger is connected, but the battery reports that it is discharging.",
+        advice: "Use the charger that came with the computer. Phone chargers, monitors and hubs often deliver too little.",
+        roast: "You're trying to fill a bathtub with a teaspoon. While it drains.",
+        hides: &[],
+        check: weak_charger,
+    },
+    Rule {
         id: "low-battery",
         title: "The battery is almost empty",
         meaning: "With this little battery left, many laptops slow themselves down so they last until you find a plug.",
@@ -177,6 +187,27 @@ fn saver(c: &Ctx) -> Option<Hit> {
                 p.battery.map(|b| format!("Battery at {b:.0}%, {}", if plugged_in { "charger connected" } else { "running on battery" })),
             )
             .fix(fix),
+    )
+}
+
+fn weak_charger(c: &Ctx) -> Option<Hit> {
+    let p = &c.snap.power;
+    if p.draining != Some(true) {
+        return None;
+    }
+    let level = p.battery.map(|b| format!(" at {b:.0}%")).unwrap_or_default();
+    // Right after plugging in, some computers need a few seconds to notice.
+    Some(
+        Hit::new(Medium, 70, "The battery is emptying although the charger is connected")
+            .proof(format!("Charger connected, battery{level} and discharging"))
+            .fix(Fix::guide(
+                "Use a stronger charger",
+                "full processor speed, and a battery that fills up",
+                &[
+                    "Use the charger that came with the computer, plugged in directly and not through a monitor or hub.",
+                    "Check the watts printed on it against what the manufacturer recommends.",
+                ],
+            )),
     )
 }
 

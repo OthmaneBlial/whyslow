@@ -25,6 +25,8 @@ pub(crate) fn facts() -> Facts {
         power: power(),
         clock_cap: clock_cap(),
         container: container(),
+        gpu: gpu(),
+        wifi_dbm: read("/proc/net/wireless").and_then(|t| parse_wireless(&t)),
         zram: read("/proc/swaps").is_some_and(|s| only_zram(&s)),
         startup: startup(),
         gaps,
@@ -40,16 +42,49 @@ fn number(path: impl AsRef<Path>) -> Option<u64> {
     read(path)?.parse().ok()
 }
 
-fn power() -> Power {
-    let mut p = Power::default();
-    for supply in std::fs::read_dir("/sys/class/power_supply").into_iter().flatten().flatten().map(|e| e.path()) {
-        // Wireless mice and keyboards also show up here, with scope "Device".
-        if read(supply.join("type")).as_deref() != Some("Battery") || read(supply.join("scope")).as_deref() == Some("Device") {
-            continue;
-        }
-        p.battery = number(supply.join("capacity")).map(|c| c as f32);
-        p.on_battery = read(supply.join("status")).map(|s| s == "Discharging");
+/// AMD's driver tells how busy the chip is. For Nvidia's we have to ask its own tool.
+fn gpu() -> Option<f32> {
+    let cards = std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten();
+    let amd = cards.filter_map(|c| number(c.path().join("device/gpu_busy_percent"))).max();
+    if let Some(busy) = amd {
+        return Some(busy as f32);
     }
+    // A sleeping laptop chip would need seconds, and power, to wake up for the question.
+    let mut nvidia = std::fs::read_dir("/sys/bus/pci/drivers/nvidia").ok()?.flatten().map(|d| d.path().join("power/runtime_status"));
+    nvidia.any(|status| read(status).as_deref() == Some("active")).then_some(())?;
+    run("nvidia-smi", &["--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"])?
+        .lines()
+        .filter_map(|l| l.trim().parse().ok())
+        .max_by(f32::total_cmp)
+}
+
+/// "wlan0: 0000   52.  -58.  -256 ...": status, link quality, signal level, noise.
+fn parse_wireless(text: &str) -> Option<f32> {
+    let levels = text.lines().skip(2).filter_map(|l| l.split_whitespace().nth(3)?.trim_end_matches('.').parse::<f32>().ok());
+    levels.filter(|dbm| (-120.0..0.0).contains(dbm)).max_by(f32::total_cmp)
+}
+
+fn supplies(dir: &Path) -> Power {
+    let (mut p, mut plugged_in, mut discharging) = (Power::default(), false, None);
+    for supply in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
+        match read(supply.join("type")).as_deref() {
+            Some("Mains") => plugged_in |= number(supply.join("online")) == Some(1),
+            // Wireless mice and keyboards also show up here, with scope "Device".
+            Some("Battery") if read(supply.join("scope")).as_deref() != Some("Device") => {
+                p.battery = number(supply.join("capacity")).map(|c| c as f32);
+                // Laptops with two batteries empty one after the other.
+                discharging = Some(discharging == Some(true) || read(supply.join("status")).as_deref() == Some("Discharging"));
+            }
+            _ => {}
+        }
+    }
+    p.on_battery = discharging.map(|d| d && !plugged_in);
+    p.draining = discharging.map(|d| d && plugged_in);
+    p
+}
+
+fn power() -> Power {
+    let mut p = supplies(Path::new("/sys/class/power_supply"));
     let policy = Path::new("/sys/devices/system/cpu/cpu0/cpufreq");
     let driver = read(policy.join("scaling_driver")).unwrap_or_default();
     let governor = read(policy.join("scaling_governor")).unwrap_or_default();
@@ -188,6 +223,8 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
                     ProcessStatus::Stop => State::Stopped,
                     _ => State::Normal,
                 },
+                gpu_ns: 0,
+                translated: false,
                 mine: std::fs::metadata(format!("/proc/{pid}")).is_ok_and(|m| std::os::unix::fs::MetadataExt::uid(&m) == me),
             }
         })
@@ -196,7 +233,9 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
 
 pub(crate) fn counters() -> Counters {
     let vmstat = read("/proc/vmstat").unwrap_or_default();
-    let page = 4096; // pswpin and pswpout count 4 KiB blocks on every architecture we build for.
+    // SAFETY: sysconf cannot fail for this argument.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) as u64 };
+    let stat = read("/proc/stat").unwrap_or_default();
     let pages = |key: &str| vmstat.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<u64>().ok()).map(|n| n * page);
     let throttle = std::fs::read_dir("/sys/devices/system/cpu").into_iter().flatten().flatten();
     let throttle_ms = throttle.filter_map(|e| number(e.path().join("thermal_throttle/package_throttle_total_time_ms"))).max();
@@ -205,7 +244,8 @@ pub(crate) fn counters() -> Counters {
     Counters {
         swap_in: pages("pswpin "),
         swap_out: pages("pswpout "),
-        iowait: read("/proc/stat").and_then(|s| parse_iowait(&s)),
+        iowait: parse_iowait(&stat),
+        spawned: stat.lines().find_map(|l| l.strip_prefix("processes ")?.trim().parse().ok()),
         cpu_stall: read("/proc/pressure/cpu").and_then(|t| parse_stall(&t)),
         mem_stall: read("/proc/pressure/memory").and_then(|t| parse_stall(&t)),
         throttle_ms,
@@ -305,6 +345,40 @@ mod tests {
         assert_eq!(parse_diskstat(line), Some(("nvme0n1p2".into(), [440, 1_024_000, 512_000])));
         assert_eq!(parse_iowait("cpu  10 0 10 60 20 0 0 0 0 0\ncpu0 1 1 1"), Some((20, 100)));
         assert_eq!(parse_stall("some avg10=1.00 avg60=0.10 avg300=0.00 total=4242\nfull avg10=0 total=1"), Some(4242));
+    }
+
+    #[test]
+    fn notices_a_charger_that_is_too_weak() {
+        let dir = std::env::temp_dir().join(format!("whyslow-power-{}", std::process::id()));
+        let write = |file: &str, text: &str| {
+            std::fs::create_dir_all(dir.join(file).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(file), text).unwrap();
+        };
+        let state = || {
+            let p = supplies(&dir);
+            (p.battery, p.on_battery, p.draining)
+        };
+        for (file, text) in [("AC/type", "Mains"), ("AC/online", "1"), ("BAT0/type", "Battery"), ("BAT0/capacity", "43")] {
+            write(file, text);
+        }
+        for (file, text) in [("mouse/type", "Battery"), ("mouse/scope", "Device"), ("mouse/capacity", "3")] {
+            write(file, text);
+        }
+        write("BAT0/status", "Discharging\n");
+        let weak = state();
+        write("AC/online", "0");
+        let unplugged = state();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(weak, (Some(43.0), Some(false), Some(true)));
+        assert_eq!(unplugged, (Some(43.0), Some(true), Some(false)));
+        assert_eq!(state(), (None, None, None));
+    }
+
+    #[test]
+    fn reads_the_wifi_signal() {
+        let head = "Inter-| sta-|   Quality        |   Discarded packets\n face | tus | link level noise |  nwid  crypt\n";
+        assert_eq!(parse_wireless(&format!("{head}wlp1s0: 0000   29.  -81.  -256        0      0\n")), Some(-81.0));
+        assert_eq!(parse_wireless(head), None);
     }
 
     #[test]

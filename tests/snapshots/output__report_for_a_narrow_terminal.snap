@@ -69,6 +69,6 @@ expression: "report::render(&tired(), &Style::plain(50), false)"
   - It hasn't been restarted in 23 days 
     long-uptime
 
-  Checked 36 rules in 1.0 s. Nothing left this
+  Checked 42 rules in 1.0 s. Nothing left this
   computer.
   More about one: whyslow --explain swap-thrash

@@ -40,6 +40,8 @@ pub(crate) struct Raw {
     /// Part of `mem` that is probably shared with sibling processes.
     pub shared: u64,
     pub cpu_time_s: f64,
+    pub gpu_ns: u64,
+    pub translated: bool,
     pub age_s: u64,
     pub read: u64,
     pub written: u64,
@@ -61,7 +63,8 @@ pub(crate) struct Counters {
     pub throttle_ms: Option<u64>,
     /// (periods, throttled periods) of our own cgroup.
     pub cgroup: Option<(u64, u64)>,
-    /// Milliseconds with I/O in flight, by device name.
+    /// Programs started since the computer did.
+    pub spawned: Option<u64>,
     /// Per kernel disk name: milliseconds busy, bytes read, bytes written.
     pub disk_io: HashMap<String, [u64; 3]>,
 }
@@ -76,6 +79,8 @@ pub(crate) struct Facts {
     pub zram: bool,
     pub clock_cap: Option<f32>,
     pub container: Option<Container>,
+    pub gpu: Option<f32>,
+    pub wifi_dbm: Option<f32>,
     pub startup: Vec<StartupItem>,
     pub gaps: Vec<String>,
 }
@@ -144,6 +149,8 @@ impl Collector {
             cpu_brand: self.sys.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default(),
             uptime_s: System::uptime().unwrap_or(0),
             window_s: window,
+            gpu: self.facts.gpu,
+            spawned: rate(c0.spawned, c1.spawned, window).map(|r| r as f32),
             thermal: self.facts.thermal.clone(),
             power: self.facts.power.clone(),
             startup: self.facts.startup.clone(),
@@ -180,6 +187,10 @@ impl Collector {
         snap.disks = self.disk_list(window, c0, c1);
         snap.network = self.network(window, first.net.as_deref(), second.net.as_deref());
         (snap.processes, snap.host_apps) = processes(&first.procs, second.procs.clone(), window);
+        let gpu: f32 = snap.processes.iter().map(|p| p.gpu).sum();
+        if gpu > 0.0 || cfg!(target_os = "macos") {
+            snap.gpu = Some(gpu.min(100.0));
+        }
         let low = snap.system_disk().is_some_and(|d| d.used_pct() > 85.0 || d.free < 20 * GB);
         if low {
             // Walking through big folders is real work, so the live view does it rarely.
@@ -243,7 +254,7 @@ impl Collector {
         let sum = |f: fn(&sysinfo::NetworkData) -> u64| {
             self.nets.iter().filter(|(n, _)| real(&n.to_string_lossy())).map(|(_, d)| f(d)).sum::<u64>() as f64 / window
         };
-        let mut net = Network { rx: sum(|d| d.received()), tx: sum(|d| d.transmitted()), procs: vec![] };
+        let mut net = Network { rx: sum(|d| d.received()), tx: sum(|d| d.transmitted()), wifi_dbm: self.facts.wifi_dbm, procs: vec![] };
         net.procs = match (before, after) {
             (Some(a), Some(b)) => net_rates(a, b, window),
             // Finding the culprit costs an extra second on some systems, so only do it when there is one.
@@ -315,6 +326,8 @@ fn processes(before: &[Raw], after: Vec<Raw>, window: f64) -> (Vec<Proc>, Vec<St
                 mem: r.mem,
                 cpu: cpu as f32,
                 cpu_time_s: r.cpu_time_s,
+                gpu: prev.map_or(0.0, |p| r.gpu_ns.saturating_sub(p.gpu_ns) as f64 / 1e7 / window) as f32,
+                translated: r.translated,
                 age_s: r.age_s,
                 read: prev.map_or(0.0, |p| r.read.saturating_sub(p.read) as f64 / window),
                 write: prev.map_or(0.0, |p| r.written.saturating_sub(p.written) as f64 / window),
