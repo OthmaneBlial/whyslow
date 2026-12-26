@@ -55,8 +55,6 @@ def talk(arguments, answers, env):
             if time.time() < deadline:
                 continue
             stop()
-            if mac and in_ci:
-                subprocess.call(["screencapture", "-x", "failure.png"])
             raise SystemExit(f"{output}\nwhyslow {arguments} did not end")
         if piece is None:
             break
@@ -65,6 +63,12 @@ def talk(arguments, answers, env):
         if answers and (found := re.search(answers[0][0], output[seen:], re.S)):
             seen += found.end()
             write(answers.pop(0)[1].format(*found.groups()))
+        if "Force it to stop?" in output:
+            stop()
+            left = "" if windows else subprocess.check_output(["ps", "-axww", "-o", "pid,ppid,stat,etime,args"], text=True)
+            if mac and in_ci:
+                subprocess.call(["screencapture", "-x", "failure.png"])
+            raise SystemExit(f"{output}\nIt did not quit when asked. Running now:\n{left}")
     assert not answers, f"{output}\nwhyslow never said {answers[0][0]!r}"
     return output
 
