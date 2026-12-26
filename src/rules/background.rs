@@ -13,6 +13,7 @@ pub const RULES: &[Rule] = &[
         meaning: "Your computer is reading files to make search fast later. It happens after updates, after copying many files, or on a new computer, and it stops by itself.",
         detects: "Spotlight, Windows Search, GNOME Tracker, KDE Baloo or updatedb above thresholds.background_cpu_percent (default 40% of a core) or 30 MB/s of disk traffic.",
         advice: "Leave it plugged in and let it finish. Exclude folders with many small files, such as code projects, from search.",
+        roast: "It's alphabetising your mess so you can search for it later.",
         hides: &["cpu-saturated"],
         check: |c| background(c, Kind::Indexer, "is indexing your files", exclude_from_search),
     },
@@ -22,6 +23,7 @@ pub const RULES: &[Rule] = &[
         meaning: "Security software checks files as they are read. During a full scan, or when you build code or unpack archives, it can cost more than the work itself.",
         detects: "Microsoft Defender, XProtect, ClamAV, CrowdStrike, SentinelOne and other scanners above thresholds.background_cpu_percent or 30 MB/s of disk traffic.",
         advice: "Let the scan finish and schedule it for the night. Never turn protection off to gain speed.",
+        roast: "Every file is getting a pat-down. Even the memes.",
         hides: &["cpu-saturated"],
         check: |c| {
             background(c, Kind::Antivirus, "is scanning your files", |_| {
@@ -43,6 +45,7 @@ pub const RULES: &[Rule] = &[
         meaning: "Your computer is copying files to a backup, which keeps the disk and processor busy. Annoying now, wonderful on the day you need it.",
         detects: "Time Machine, Backblaze, Arq, restic, borg, rsync and others above thresholds.background_cpu_percent or 30 MB/s of disk traffic.",
         advice: "Let it finish. If it always hits you at work, change its schedule.",
+        roast: "It's copying everything, including all nine files called final_v2.",
         hides: &["cpu-saturated", "disk-busy"],
         check: |c| {
             background(c, Kind::Backup, "is backing up your files", |c| {
@@ -66,6 +69,7 @@ pub const RULES: &[Rule] = &[
         meaning: "A cloud drive is comparing, uploading or downloading files. Thousands of small files, like a code project inside a synced folder, keep it busy for hours.",
         detects: "iCloud, Dropbox, OneDrive, Google Drive, Nextcloud, Syncthing or MEGA above thresholds.background_cpu_percent or 30 MB/s of disk traffic.",
         advice: "Pause syncing from its menu bar or tray icon while you work, and keep code projects out of synced folders.",
+        roast: "Your files are flying to another continent so you can open them on this same desk.",
         hides: &["cpu-saturated", "network-hog"],
         check: |c| {
             background(c, Kind::Sync, "is syncing your files", |_| {
@@ -86,6 +90,7 @@ pub const RULES: &[Rule] = &[
         meaning: "The Photos app is looking for faces, places and objects in your pictures. It happens after importing photos or updating the system, and only takes this long once.",
         detects: "The macOS photo and media analysis services above thresholds.background_cpu_percent.",
         advice: "Leave the computer plugged in overnight and it will be done.",
+        roast: "It's going through all your photos. Yes, all of them.",
         hides: &["cpu-saturated"],
         check: |c| {
             background(c, Kind::Photos, "is studying your pictures", |_| {
@@ -103,6 +108,7 @@ pub const RULES: &[Rule] = &[
         meaning: "The system or a package manager is downloading, unpacking or installing updates in the background.",
         detects: "Windows Update, macOS software update, apt, dnf, pacman, snapd, PackageKit and similar above thresholds.background_cpu_percent or 30 MB/s of disk traffic.",
         advice: "Let it finish and restart when it asks. Interrupting an update can leave the system broken.",
+        roast: "An update is installing. It will take 5 minutes for the next 40 minutes.",
         hides: &["cpu-saturated"],
         check: |c| {
             background(c, Kind::Updater, "is installing updates", |_| {

@@ -11,6 +11,7 @@ pub const RULES: &[Rule] = &[
         meaning: "One program moves a lot of data right now. If websites feel slow while the computer itself is fine, this is why.",
         detects: "Network traffic above thresholds.network_mb_per_s (default 5 MB/s). macOS and Linux also name the program; Linux only sees your own programs.",
         advice: "Pause the download or upload, or limit its speed in the app's settings.",
+        roast: "{app} is moving house and taking your whole internet with it.",
         hides: &[],
         check: network,
     },
@@ -20,6 +21,7 @@ pub const RULES: &[Rule] = &[
         meaning: "Every one of these programs starts when you log in and stays in the background. Each costs a little; together they slow down every start and every day.",
         detects: "More than thresholds.startup_items (default 15) third-party startup items: launch agents and daemons (macOS), autostart entries and user services (Linux), Run keys and the Startup folder (Windows).",
         advice: "Turn off updaters and helpers of apps you rarely use. The apps still work when you open them.",
+        roast: "Your login opens more programs than you do all week.",
         hides: &[],
         check: startup,
     },
@@ -29,6 +31,7 @@ pub const RULES: &[Rule] = &[
         meaning: "These programs have finished, but the program that started them never cleaned up. They use no memory or processor, but thousands of them can stop new programs from starting.",
         detects: "More than thresholds.zombies (default 20) processes in the zombie state.",
         advice: "Restart the parent program named in the evidence. Zombies cannot be killed; they are already dead.",
+        roast: "There are actual zombies in here, and the parent isn't returning calls.",
         hides: &[],
         check: zombies,
     },
@@ -38,6 +41,7 @@ pub const RULES: &[Rule] = &[
         meaning: "Programs slowly collect leftovers the longer they run, and updates wait for a restart. Turning it off and on again really does help.",
         detects: "More than thresholds.uptime_days (default 21) since the last start.",
         advice: "Restart when it suits you.",
+        roast: "Have you tried turning it off and on again? No. You haven't. For weeks.",
         hides: &[],
         check: uptime,
     },
@@ -121,6 +125,7 @@ fn uptime(c: &Ctx) -> Option<Hit> {
             if tired { 65 } else { 50 },
             format!("It hasn't been restarted in {}", fmt::duration(c.snap.uptime_s)),
         )
+        .proof("Small memory leaks and pending updates add up between restarts")
         .proof_if(tired.then(|| format!("{} of leftovers sit in swap", fmt::mem(c.snap.memory.swap_used))))
         .fix(Fix::guide("Restart the computer", "a clean start", &["Save your work and restart when it suits you."])),
     )

@@ -1,12 +1,13 @@
+use whyslow::{
+    collect::Collector,
+    config::Config,
+    demo, report,
+    score::Diagnosis,
+    style::{Style, When},
+};
 fn main() {
-    let t = std::time::Instant::now();
-    let mut c = whyslow::collect::Collector::new();
-    eprintln!("facts {:?}", t.elapsed());
-    let snap = c.snapshot(&Default::default());
-    eprintln!("total {:?}", t.elapsed());
-    let causes = whyslow::rules::diagnose(&snap, &Default::default());
-    println!("{}", serde_json::to_string_pretty(&causes).unwrap());
-    if std::env::args().any(|a| a == "raw") {
-        println!("{}", serde_json::to_string(&snap).unwrap());
-    }
+    let snap = if std::env::args().any(|a| a == "demo") { demo::tired() } else { Collector::new().snapshot(&Default::default()) };
+    let d = Diagnosis::new(snap, &Config::default());
+    let st = Style::detect(false, When::Always);
+    print!("{}", report::render(&d, &st, std::env::args().any(|a| a == "roast")));
 }

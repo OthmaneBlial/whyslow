@@ -25,6 +25,8 @@ pub struct Rule {
     pub detects: &'static str,
     /// What to do about it by hand.
     pub advice: &'static str,
+    /// The `--roast` version of `meaning`. `{app}` becomes the guilty app.
+    pub roast: &'static str,
     /// Vaguer rules this one makes redundant when they blame the same app, or no app.
     pub hides: &'static [&'static str],
     pub check: fn(&Ctx) -> Option<Hit>,
