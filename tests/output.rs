@@ -123,6 +123,14 @@ fn cards_can_be_png_or_svg_but_nothing_else() {
 }
 
 #[test]
+fn every_cause_ends_with_something_to_do() {
+    let mut d = tired();
+    d.causes.iter_mut().for_each(|c| c.fix = None);
+    let out = report::render(&d, &Style::plain(80), false);
+    assert!(out.contains("-> Quit the biggest app you are not using."), "{out}");
+}
+
+#[test]
 fn mistakes_get_helpful_answers() {
     let (ok, _, err) = whyslow(&["--explain", "swap"]);
     assert!(!ok && err.contains("Did you mean swap-thrash or swap-parked?"), "{err}");

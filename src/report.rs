@@ -137,10 +137,13 @@ pub fn cause_block(n: usize, c: &Cause, st: &Style, roast: bool) -> Vec<String> 
             lines.push(format!("   {} {}", st.dim(if i == 0 { st.bullet() } else { " " }), st.dim(l)));
         }
     }
-    if let Some(f) = &c.fix {
-        for (i, l) in wrap(&format!("{}: {}", f.label, f.effect), room - 3).into_iter().enumerate() {
-            lines.push(format!("   {} {}", if i == 0 { st.bold(Color::Mint, st.arrow()) } else { "  ".into() }, st.paint(Color::Mint, l)));
-        }
+    // Not everything is ours to fix, but there is always something to try.
+    let next = match &c.fix {
+        Some(f) => format!("{}: {}", f.label, f.effect),
+        None => rules::find(c.id).map_or("", |r| r.advice).to_string(),
+    };
+    for (i, l) in wrap(&next, room - 3).into_iter().enumerate() {
+        lines.push(format!("   {} {}", if i == 0 { st.bold(Color::Mint, st.arrow()) } else { "  ".into() }, st.paint(Color::Mint, l)));
     }
     lines
 }
