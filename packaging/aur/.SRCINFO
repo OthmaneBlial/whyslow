@@ -1,6 +1,6 @@
 pkgbase = whyslow-bin
 	pkgdesc = Explains in plain English why your computer is slow
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://github.com/OthmaneBlial/whyslow
 	arch = x86_64
@@ -8,9 +8,9 @@ pkgbase = whyslow-bin
 	license = MIT
 	provides = whyslow
 	conflicts = whyslow
-	source_x86_64 = whyslow-bin-0.1.0-x86_64.tar.gz::https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.0/whyslow-x86_64-unknown-linux-musl.tar.gz
-	sha256sums_x86_64 = 175e5ea0bba076922c222d93fb364711f460451ae2c58d3e5fabdae7e941c23b
-	source_aarch64 = whyslow-bin-0.1.0-aarch64.tar.gz::https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.0/whyslow-aarch64-unknown-linux-musl.tar.gz
-	sha256sums_aarch64 = 389ae919a2c74e72ec773665b2d43fe5215135862c75eca01b38a9e20ac9d064
+	source_x86_64 = whyslow-bin-0.1.1-x86_64.tar.gz::https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.1/whyslow-x86_64-unknown-linux-musl.tar.gz
+	sha256sums_x86_64 = f0d2639eb20f2cc03627d0cfad18dae67727cc8a322b00f152000cac5b5f8690
+	source_aarch64 = whyslow-bin-0.1.1-aarch64.tar.gz::https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.1/whyslow-aarch64-unknown-linux-musl.tar.gz
+	sha256sums_aarch64 = 5b7f9abdd67ad4a9d9b370cdd6b2cadb85c7dcd5431f5150bd15dcec3da9f713
 
 pkgname = whyslow-bin

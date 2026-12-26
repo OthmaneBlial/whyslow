@@ -21,15 +21,15 @@ A slow computer is where it matters, so here is the same Mac while it rendered a
 
 ## GitHub's Linux and Windows machines
 
-CI runs the same script on every push. From [this run](https://github.com/OthmaneBlial/whyslow/actions/runs/51959905540) on 2026-12-26 (median, slowest):
+CI runs the same script on every push. From [this run](https://github.com/OthmaneBlial/whyslow/actions/runs/51979868668) on 2026-12-26 (median, slowest):
 
 | | Ubuntu, x86-64 | Windows Server, x86-64 |
 | --- | ---: | ---: |
-| Start (`--version`) | 1 ms, 2 ms | 10 ms, 21 ms |
-| Rules and report (`--demo`) | 2 ms, 2 ms | 12 ms, 13 ms |
-| Full diagnosis | 1.04 s, 1.04 s | 1.36 s, 1.38 s |
-| Full diagnosis with `--deep` | 5.04 s, 5.04 s | 5.35 s, 5.36 s |
-| Processor time of one diagnosis | 36 ms | not measured |
-| Program size | 4.2 MB | 3.7 MB |
+| Start (`--version`) | 1 ms, 2 ms | 11 ms, 14 ms |
+| Rules and report (`--demo`) | 2 ms, 2 ms | 12 ms, 15 ms |
+| Full diagnosis | 1.03 s, 1.03 s | 1.39 s, 1.41 s |
+| Full diagnosis with `--deep` | 5.03 s, 5.03 s | 5.40 s, 5.41 s |
+| Processor time of one diagnosis | 37 ms | not measured |
+| Program size | 4.3 MB | 3.8 MB |
 
 These machines run far fewer programs than a laptop does, so expect a real Linux or Windows computer to need a little longer.
