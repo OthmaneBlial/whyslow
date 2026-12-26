@@ -147,7 +147,11 @@ pub fn quit(app: &App, snap: &Snapshot) -> Option<Fix> {
     }
     let gains = [(app.mem >= 200 * MB).then(|| fmt::mem(app.mem)), (app.cpu >= 50.0).then(|| fmt::cores(app.cpu))];
     let gains: Vec<String> = gains.into_iter().flatten().collect();
-    let mut steps = vec![format!("{} gets a normal quit request, so it can ask you to save first.", fmt::capital(app.name))];
+    let name = fmt::capital(app.name);
+    let mut steps = vec![match snap.os {
+        Os::Linux => format!("{name} gets a normal stop signal. Save your work in it first."),
+        _ => format!("{name} gets a normal quit request, so it can ask you to save first."),
+    }];
     match app.kind {
         Kind::Browser => steps.push("Your tabs come back with \"Reopen Closed Tabs\" or \"Restore previous session\".".into()),
         Kind::Vm => steps.push("Running containers or virtual machines stop too.".into()),

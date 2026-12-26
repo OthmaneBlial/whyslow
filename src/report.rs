@@ -10,7 +10,7 @@ use crate::style::{Color, Style, wrap};
 use serde_json::{Value, json};
 
 /// More than this and people stop reading.
-const MAX_CULPRITS: usize = 5;
+pub const MAX_CULPRITS: usize = 5;
 
 pub fn severity_color(s: Severity) -> Color {
     match s {

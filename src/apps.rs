@@ -283,19 +283,19 @@ pub fn script_name(args: &[String]) -> Option<String> {
     };
     let path = script.replace('\\', "/");
     if let Some((_, package)) = path.rsplit_once("node_modules/") {
-        let mut parts = package.split('/').filter(|p| *p != ".bin");
+        let mut parts = package.split('/').filter(|p| !matches!(*p, ".bin" | ".."));
         let first = parts.next()?;
         let name = if first.starts_with('@') { parts.next().unwrap_or(first) } else { first };
         return Some(name.to_string());
     }
-    let mut parts = path.rsplit('/').filter(|p| !p.is_empty());
+    let mut parts = path.rsplit('/').filter(|p| !matches!(*p, "" | "." | ".."));
     let file = parts.next()?;
     let stem = match file.rsplit_once('.') {
         Some((s, "js" | "mjs" | "cjs" | "ts" | "py" | "rb" | "jar" | "php" | "pl")) if !s.is_empty() => s,
         _ => file,
     };
-    if matches!(stem, "index" | "main" | "cli" | "server" | "app" | "__main__" | "run")
-        && let Some(dir) = parts.find(|p| !matches!(*p, "dist" | "bin" | "src" | "lib" | "build" | "." | ".."))
+    if matches!(stem, "index" | "main" | "cli" | "server" | "app" | "__main__" | "run" | "start" | "dev")
+        && let Some(dir) = parts.find(|p| !matches!(*p, "dist" | "bin" | "src" | "lib" | "build" | "scripts"))
     {
         return Some(dir.to_string());
     }
@@ -395,6 +395,9 @@ mod tests {
         assert_eq!(s(&["node", "--inspect", "/x/node_modules/@scope/tool/cli.js"]).as_deref(), Some("tool"));
         assert_eq!(s(&["python3", "-m", "http.server"]).as_deref(), Some("http.server"));
         assert_eq!(s(&["python3", "/home/me/bot/main.py"]).as_deref(), Some("bot"));
+        assert_eq!(s(&["node", "/srv/shop/scripts/start.js"]).as_deref(), Some("shop"));
+        assert_eq!(s(&["node", ".."]), None);
+        assert_eq!(s(&["node", "/x/node_modules/.bin/../vite/bin/vite.js"]).as_deref(), Some("vite"));
         assert_eq!(s(&["node", "-e", "secret()"]), None);
         assert_eq!(s(&["node"]), None);
         assert!(is_interpreter("python3.12") && !is_interpreter("pythonista"));

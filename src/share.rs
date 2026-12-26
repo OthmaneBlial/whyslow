@@ -63,7 +63,7 @@ fn private_name(n: usize) -> String {
 /// Short enough to paste into a chat. Expects an anonymized diagnosis.
 pub fn text(d: &Diagnosis, roast: bool) -> String {
     let s = &d.snap;
-    let mut out = format!("My computer is {}/100 slow: {}.\n", d.score, d.verdict);
+    let mut out = format!("My computer is {}. Slowness: {}/100.\n", d.verdict, d.score);
     for (i, c) in d.culprits().take(3).enumerate() {
         out += &format!("{}. {}\n", i + 1, if roast { crate::report::roast_line(c) } else { c.headline.clone() });
     }

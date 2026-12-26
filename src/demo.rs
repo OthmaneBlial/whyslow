@@ -137,20 +137,42 @@ pub fn tired() -> Snapshot {
     s
 }
 
-/// The same laptop after quitting Chrome and Docker and clearing the caches.
-pub fn rested() -> Snapshot {
+/// The same laptop after the fixes for these causes.
+pub fn after(fixed: &[&str]) -> Snapshot {
     let mut s = tired();
     s.taken_at += 60;
-    s.processes.retain(|p| p.app != "Chrome" && p.app != "Docker");
-    s.cpu.cores = vec![24.0, 21.0, 17.0, 14.0, 9.0, 6.0, 4.0, 3.0];
-    s.cpu.total = 12.3;
-    s.memory.available = 700 * MB + (6349 + 3174) * MB;
-    s.memory.swap_used = 400 * MB;
-    (s.memory.swap_in, s.memory.swap_out) = (Some(0.0), Some(0.0));
-    s.memory.pressure = Some(Pressure::Normal);
-    s.disks[0].free += 23_700_000_000;
-    (s.disks[0].read, s.disks[0].write) = (2e6, 1e6);
-    s.thermal.level = Some(0);
-    s.caches.clear();
+    let quit = |s: &mut Snapshot, app: &str, from_swap: u64| {
+        let (mem, cpu) = s.processes.iter().filter(|p| p.app == app).fold((0, 0.0), |(m, c), p| (m + p.mem, c + p.cpu));
+        s.processes.retain(|p| p.app != app);
+        // Part of an app's memory was in swap, so quitting it empties both.
+        s.memory.swap_used -= from_swap;
+        s.memory.available += mem - from_swap;
+        let share = cpu / s.cores() as f32;
+        let left = (s.cpu.total - share) / s.cpu.total;
+        s.cpu.total -= share;
+        s.cpu.cores.iter_mut().for_each(|c| *c *= left);
+    };
+    if fixed.contains(&"swap-thrash") {
+        quit(&mut s, "Chrome", 2700 * MB);
+        (s.memory.swap_in, s.memory.swap_out) = (Some(0.0), Some(0.0));
+        s.memory.pressure = Some(Pressure::Normal);
+        (s.disks[0].read, s.disks[0].write) = (2e6, 1e6);
+        s.thermal.level = Some(0);
+    }
+    if fixed.contains(&"vm-overhead") {
+        quit(&mut s, "Docker", 0);
+    }
+    if fixed.contains(&"electron-pile") {
+        quit(&mut s, "VS Code", 0);
+    }
+    if fixed.contains(&"disk-full") {
+        s.disks[0].free += s.caches.iter().map(|c| c.bytes).sum::<u64>();
+        s.caches.clear();
+    }
     s
+}
+
+/// After fixing everything big.
+pub fn rested() -> Snapshot {
+    after(&["swap-thrash", "vm-overhead", "disk-full"])
 }

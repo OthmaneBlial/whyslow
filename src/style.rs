@@ -85,7 +85,7 @@ impl Style {
         let color = match when {
             When::Always => true,
             When::Never => false,
-            When::Auto => std::io::stdout().is_terminal() && !set("NO_COLOR") && term != "dumb",
+            When::Auto => std::io::stdout().is_terminal() && !set("NO_COLOR") && term != "dumb" && ansi_works(),
         };
         let truecolor = std::env::var("COLORTERM").is_ok_and(|v| v == "truecolor" || v == "24bit") || set("WT_SESSION");
         let depth = match () {
@@ -105,6 +105,16 @@ impl Style {
     }
     pub fn dim(&self, text: impl AsRef<str>) -> String {
         self.paint(Color::Fog, text)
+    }
+
+    /// The same colour for the `--watch` screen.
+    pub fn tui(&self, color: Color) -> ratatui::style::Color {
+        let (r, g, b) = color.rgb();
+        match self.depth {
+            Depth::True => ratatui::style::Color::Rgb(r, g, b),
+            Depth::None => ratatui::style::Color::Reset,
+            _ => ratatui::style::Color::Indexed(color.fallback().0),
+        }
     }
 
     fn code(&self, color: Color) -> String {
@@ -132,6 +142,14 @@ impl Style {
     pub fn arrow(&self) -> &'static str {
         if self.ascii { "->" } else { "→" }
     }
+}
+
+/// Old Windows consoles need to be told to understand colour codes.
+fn ansi_works() -> bool {
+    #[cfg(windows)]
+    return ratatui::crossterm::ansi_support::supports_ansi();
+    #[cfg(not(windows))]
+    true
 }
 
 /// Breaks text into lines of at most `width` characters, at spaces.
