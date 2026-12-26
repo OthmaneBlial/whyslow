@@ -13,7 +13,7 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 
 ## Review 4, 2026-12-26 19:45
 
-The question this time: does it also work with the real thing? Until now, programs called "chrome" played the part of Chrome in the tests. Now CI opens ten heavy tabs in a real Chrome and a real Firefox and lets whyslow quit them.
+The question this time: does it also work with the real thing? Until now, programs called "chrome" played the part of Chrome in the tests. Now CI opens ten heavy tabs in a real Chrome and a real Firefox, and Safari on a Mac, and lets whyslow quit them.
 
 | Severity | Finding | Status |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ The question this time: does it also work with the real thing? Until now, progra
 | medium | On Linux, starting a big app looked like "something starts 133 programs per second", because the kernel counts threads too. | Fixed. Only what starts and ends counts. |
 | medium | On Linux, programs that read from a slow disk were called frozen. | Fixed. Frozen means no progress at all between two looks. |
 | medium | On a Mac, Chrome quit as asked, but whyslow said it was still running and offered force, because Google's updater and crash reporter needed longer. | Fixed. Only the processes with windows decide. |
-| medium | On a Mac, whyslow never offered to quit Safari, because it lives in a system folder. | Fixed, and tested with the real Safari. |
+| medium | On a Mac, whyslow never offered to quit Safari, because it lives in a system folder. While macOS looked for updates, it also counted the web pages of the update service as Safari. | Fixed, and tested with the real Safari. The second half comes after v0.1.3. |
 | medium | On a Mac, web pages inside other apps were counted as Safari, even when Safari wasn't running. | Fixed. macOS knows which app they belong to. |
 | medium | The file cache of ZFS and of containers counted as used memory. | Fixed. |
 | medium | Tabs of Firefox were only counted on Linux. | Fixed. |
@@ -31,7 +31,9 @@ The question this time: does it also work with the real thing? Until now, progra
 | medium | The advice for a dead network drive contains a command to paste, and a path with a quote in it could have added a second command. | Fixed before it was released, with a test. |
 | low | Odd sentences in rare cases: "Launchd uses 20 MB and you're swapping 0 KB", "Restart launchd", "1 programs want to run on 8 cores". | Fixed, after reading the text of all 42 rules on all three systems. |
 
-Every way to install v0.1.1 was tried again on fresh Linux and Windows machines, and the installer also on Alpine, Fedora, Debian, Rocky Linux 8 and openSUSE.
+Every way to install v0.1.3 was tried again on fresh machines: the scripts on macOS, Linux (x86_64 and arm64) and Windows, Homebrew on macOS and Linux, Scoop, the Arch package and Cargo, and the installer also on Alpine, Fedora, Debian, Rocky Linux 8 and openSUSE.
+
+Lighthouse on the live website at 18:20: 100 for performance, accessibility, best practices and SEO, on desktop and on a phone. The largest element appears after 0.4 s and 1.1 s.
 
 ## Review 3, 2026-12-26 17:45
 
