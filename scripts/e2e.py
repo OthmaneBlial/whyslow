@@ -13,12 +13,12 @@ all_rules = [r["id"] for r in json.loads(subprocess.check_output([whyslow, "--ex
 
 
 def open_terminal(command, env):
-    """Starts a command in a pretend terminal. Returns how to read from it, write to it and stop it."""
+    """Starts a command in a pretend terminal. Returns how to read, write, ask whether it still runs, and stop it."""
     if windows:
         from winpty import PtyProcess
 
         p = PtyProcess.spawn(command, env=env, dimensions=(50, 200))
-        return lambda: p.read(65536), lambda text: p.write(text.replace("\n", "\r\n")), lambda: p.terminate(force=True)
+        return lambda: p.read(65536), lambda text: p.write(text.replace("\n", "\r\n")), p.isalive, lambda: p.terminate(force=True)
     import fcntl, pty, struct, termios
 
     pid, fd = pty.fork()
@@ -26,13 +26,13 @@ def open_terminal(command, env):
         fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 200, 0, 0))
         os.execve(command[0], command, env)
     read = lambda: os.read(fd, 65536).decode(errors="replace")
-    return read, lambda text: os.write(fd, text.encode()), lambda: os.kill(pid, 9)
+    return read, lambda text: os.write(fd, text.encode()), lambda: True, lambda: os.kill(pid, 9)
 
 
 def talk(arguments, answers, env):
     """Runs whyslow in a pretend terminal. Each answer waits for its text, so nothing unexpected gets a yes."""
     answers = list(answers)
-    read, write, stop = open_terminal([whyslow, *arguments], env)
+    read, write, alive, stop = open_terminal([whyslow, *arguments], env)
     pieces = queue.Queue()
 
     def listen():
@@ -47,8 +47,12 @@ def talk(arguments, answers, env):
     output, seen, deadline = "", 0, time.time() + 60
     while True:
         try:
-            piece = pieces.get(timeout=max(0, deadline - time.time()))
+            piece = pieces.get(timeout=2)
         except queue.Empty:
+            if not alive():
+                break  # the terminal of Windows sometimes forgets to say so
+            if time.time() < deadline:
+                continue
             stop()
             raise SystemExit(f"{output}\nwhyslow {arguments} did not end")
         if piece is None:
