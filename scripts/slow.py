@@ -5,7 +5,7 @@
 Takes about a minute and uses every core and up to 2 GB of memory. The scenarios that need root,
 Docker or a lot of memory only run in CI.
 """
-import contextlib, json, os, pathlib, shutil, signal, subprocess, sys, tempfile, time
+import contextlib, json, os, pathlib, platform, shutil, signal, subprocess, sys, tempfile, time
 
 whyslow = os.path.abspath(sys.argv[1])
 in_ci = os.environ.get("CI") == "true"
@@ -120,8 +120,10 @@ if in_ci and linux:
     expect("inodes-full", str(mount))
     subprocess.check_call(["sudo", "umount", mount])
 
+    # The same system as this one, so that the program finds its libraries
+    image = f"ubuntu:{platform.freedesktop_os_release()['VERSION_ID']}"
     busy = "while :; do :; done & while :; do :; done & sleep 3; /whyslow \"$@\""
-    docker = ["docker", "run", "--rm", "--cpus", "0.5", "-v", f"{whyslow}:/whyslow", "ubuntu:24.04", "bash", "-c", busy, "bash"]
+    docker = ["docker", "run", "--rm", "--cpus", "0.5", "-v", f"{whyslow}:/whyslow", image, "bash", "-c", busy, "bash"]
     expect("container-limits", "0.5 CPUs", command=docker)
 
 shutil.rmtree(folder)

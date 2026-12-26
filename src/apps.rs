@@ -59,6 +59,8 @@ const KNOWN: &[(&str, Kind, &[&str])] = {
         ("VMware", Vm, &["vmware-vmx*", "vmware fusion"]),
         ("VirtualBox", Vm, &["virtualboxvm", "vboxheadless", "virtualbox"]),
         ("Colima", Vm, &["colima", "limactl", "lima-guestagent"]),
+        // How Linux cuts off qemu-system-x86_64, which would also fit the next line
+        ("a virtual machine", Vm, &["qemu-system-x86"]),
         ("Android emulator", Vm, &["qemu-system-x86_64-headless", "emulator", "emulator64*"]),
         ("a virtual machine", Vm, &["com.apple.virtualization.virtualmachine", "qemu-system-*", "utm", "firecracker"]),
         ("Spotlight", Indexer, &["mds", "mds_stores", "mdworker*", "mdbulkimport", "corespotlightd", "spotlightknowledged*"]),
@@ -267,6 +269,8 @@ pub fn is_interpreter(name: &str) -> bool {
 
 /// The app name for one process, from its executable and, for interpreters, the script it runs.
 pub fn app_name(name: &str, exe: &str, script: Option<&str>) -> String {
+    // The path has the full name, if we may read it.
+    let name = exe.rsplit('/').next().filter(|full| cut_off(full, name)).unwrap_or(name);
     let file = normal(name);
     if let Some((app, _)) = known(&file) {
         return app.to_string();
@@ -411,6 +415,10 @@ mod tests {
         assert_eq!(app_name("chrome.exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe", None), "Chrome");
         assert_eq!(app_name("Isolated Web Co", "/usr/lib/firefox/firefox", None), "Firefox");
         assert_eq!(app_name("msedgewebview2.exe", "", None), "Edge WebView2");
+        assert_eq!(app_name("qemu-system-x86", "", None), "a virtual machine");
+        let android = "/home/me/Android/Sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless";
+        assert_eq!(app_name("qemu-system-x86", android, None), "Android emulator");
+        assert_eq!(app_name("telegram-deskto", "/usr/bin/telegram-desktop", None), "telegram-desktop");
         assert_eq!(app_name("svchost.exe", r"C:\Windows\System32\svchost.exe", None), "Windows itself");
         assert_eq!(app_name("-zsh", "-zsh", None), "zsh");
     }

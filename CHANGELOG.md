@@ -10,6 +10,7 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 - Windows: `svchost` and its relatives are called "Windows itself".
 - `--ai`: the answer can't contain terminal codes.
 - `whyslow doctor | head -1` and the like end quietly.
+- Linux: a QEMU virtual machine is no longer called "Android emulator", and long program names are shown in full.
 - A disk counts as full from 90%, but only with less than 100 GB free. Big drives are fine at 92%.
 - One busy second no longer means that an app "can only use one core".
 
