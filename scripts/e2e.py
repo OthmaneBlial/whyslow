@@ -125,6 +125,8 @@ if in_ci:
         assert dummy.wait(5) == 0, "the window was not closed the polite way"
 
     # Real browsers with ten heavy tabs each. Every tab is a website of its own, or Firefox would let them share a process.
+    loaded = set()
+
     class Page(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(200)
@@ -132,6 +134,8 @@ if in_ci:
             self.end_headers()
             megabytes = 150 if mac else 300  # GitHub's Macs are small
             self.wfile.write(f"<title>Tab</title><script>window.hoard = new Uint8Array({megabytes}e6).fill(1)</script>".encode())
+            if "favicon" not in self.path:
+                loaded.add((self.headers["Host"], self.path))
 
         def log_message(self, *_):
             pass
@@ -154,8 +158,13 @@ if in_ci:
         profile = tempfile.mkdtemp()
         flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"] if name == "Chrome" else ["-no-remote", "-profile", profile]
         command = ["open", "-a", "Safari", *[f"http://127.0.0.1:{server.server_port}/{i}" for i in range(10)]] if name == "Safari" else [*screen, path, *flags, *pages]
+        loaded.clear()
+        started = time.time()
         browser = subprocess.Popen(command, stderr=subprocess.DEVNULL)
-        time.sleep(40)  # the first start on a fresh machine takes long
+        while len(loaded) < len(pages) and time.time() < started + 150:  # the first start on a fresh machine takes long
+            time.sleep(1)
+        print(f"{name} loaded {len(loaded)} pages in {time.time() - started:.0f} s.", flush=True)
+        time.sleep(15)
         _, output = fix("browser-bloat", "browser_pages = 5", [(rf"Quit {name}.*\[y/N\]", "y\n")])
         browser.wait(10)
         counted = int(re.search(rf"{name} holds .* across (\d+) tabs", output)[1])
