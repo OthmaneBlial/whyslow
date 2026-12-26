@@ -36,3 +36,27 @@ Short log of choices made while building whyslow, newest at the bottom of each s
 - **D10. "Slow because" lists medium severity and above.** Low severity goes under "worth knowing", so whyslow can honestly say "your computer isn't slow".
 - **D11. Specific rules hide vague ones** (`hides` in the rule table). "Chrome holds 6 GB across 47 tabs" makes "one app uses most of the memory" redundant.
 - **D12. The demo laptop is invented** (`src/demo.rs`). Screenshots, video and website use it, so no real computer's data is published.
+- **D13. "Slow because" shows at most five causes.** The rest move to "worth knowing". A list nobody finishes helps nobody.
+- **D14. The computer is always described by a score from 0 (fast) to 100.** Each cause slows down whatever speed the others left, so scores never need clamping and one critical problem alone lands around 66.
+
+## Fixes
+
+- **D15. Two ways to fix.** After the report, one key picks a cause, then "Fix it? [y/N]" confirms that exact change. `--fix` walks through all of them. Enter always means no.
+- **D16. macOS apps quit through `NSRunningApplication.terminate`** (via `osascript`), by pid. It is the same as choosing Quit in the menu, so the app can still ask to save, and it needs no Automation permission.
+- **D17. If macOS refuses to pass on the quit request, whyslow stops there** instead of falling back to a signal, because a signal would skip the "save changes?" question.
+- **D18. A process is only signalled if its pid and start time still match** what was measured. Recycled pids are left alone.
+- **D19. Cache folders come from an allowlist compiled into the binary.** The path is looked up again when the fix runs, symlinks are refused, and nothing outside the list can ever be deleted.
+- **D20. Never offered for quitting:** system services, window managers, anything owned by another user, and the terminal whyslow runs in.
+- **D21. `--replay` and `--demo` never change anything**, whatever is typed.
+
+## Privacy
+
+- **D22. Anonymize first, diagnose second.** `--share`, `--card` and `--ai` clean the snapshot before any text is written, so there is no private name left to leak. Unknown apps become "App A".
+- **D23. The last report is saved locally** (`~/.local/state/whyslow/last-run.json`, readable only by the user) for `--compare` and leak detection. `history.save = false` turns it off.
+- **D24. `--ai` speaks the OpenAI-compatible chat format**, the one most local and hosted model servers understand. Plain `http` is only allowed to this computer.
+
+## Distribution
+
+- **D25. This repository is its own Homebrew tap and Scoop bucket** (`Formula/`, `bucket/`), so no second repository is needed.
+- **D26. Linux binaries are static (musl).** One file runs on every distribution.
+- **D27. GitHub Actions are pinned by commit**, and release files get checksums and build provenance attestations.
