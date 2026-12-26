@@ -30,7 +30,8 @@ def open_terminal(command, env):
 
 
 def talk(arguments, answers, env):
-    """Runs whyslow in a pretend terminal. Each answer waits for its text, so nothing unexpected gets a yes."""
+    """Runs whyslow in a pretend terminal. Each answer waits for its text, so nothing unexpected gets a yes.
+    "{0}" in an answer is what the first group of the pattern found."""
     answers = list(answers)
     read, write, alive, stop = open_terminal([whyslow, *arguments], env)
     pieces = queue.Queue()
@@ -61,7 +62,7 @@ def talk(arguments, answers, env):
         output += re.sub(r"\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[A-Za-z]", "", re.sub(r"\x1b\[\d*C", " ", piece))
         if answers and (found := re.search(answers[0][0], output[seen:], re.S)):
             seen += found.end()
-            write(answers.pop(0)[1])
+            write(answers.pop(0)[1].format(*found.groups()))
     assert not answers, f"{output}\nwhyslow never said {answers[0][0]!r}"
     return output
 
@@ -175,8 +176,8 @@ if in_ci:
         name = "whyslow.test"
     else:
         name = "Dummy"
-    # Only our own item is ever listed here, unless the CI image has some: then this fails instead of guessing.
-    config, _ = fix("startup-bloat", "startup_items = 0", [(rf"1  {re.escape(name)}.*Numbers to turn off[^:]*:", "1\n"), (rf"Turn off {re.escape(name)}\?.*\[y/N\]", "y\n")])
+    # There may be others. Firefox adds itself on Windows.
+    config, _ = fix("startup-bloat", "startup_items = 0", [(rf"(\d+)  {re.escape(name)}.*Numbers to turn off[^:]*:", "{0}\n"), (rf"Turn off {re.escape(name)}\?.*\[y/N\]", "y\n")])
     if windows:
         approved = run_key.replace("Run", r"Explorer\StartupApproved\Run")
         state = subprocess.check_output(["reg", "query", approved, "/v", name], text=True)
