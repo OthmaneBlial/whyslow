@@ -63,9 +63,9 @@ def talk(arguments, answers, env):
         if answers and (found := re.search(answers[0][0], output[seen:], re.S)):
             seen += found.end()
             write(answers.pop(0)[1].format(*found.groups()))
-        if "Force it to stop?" in output:
+        if "Force it to stop?" in output and not windows:  # there, the tests use force on purpose
             stop()
-            left = "" if windows else subprocess.check_output(["ps", "-axww", "-o", "pid,ppid,stat,etime,args"], text=True)
+            left = subprocess.check_output(["ps", "-axww", "-o", "pid,ppid,stat,etime,args"], text=True)
             if mac and in_ci:
                 subprocess.call(["screencapture", "-x", "failure.png"])
             raise SystemExit(f"{output}\nIt did not quit when asked. Running now:\n{left}")
