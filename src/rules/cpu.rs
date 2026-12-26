@@ -200,7 +200,13 @@ fn cpu_saturated(c: &Ctx) -> Option<Hit> {
     Some(
         Hit::new(if total >= 95.0 { Critical } else { High }, 85, format!("The processor is {total:.0}% busy with many things at once"))
             .proof(format!("Busiest: {}", c.busiest_apps(4)))
-            .proof_if(c.snap.cpu.load.map(|l| format!("{:.0} programs want to run on {} cores (load average)", l[0], c.snap.cores())))
+            .proof_if(
+                c.snap
+                    .cpu
+                    .load
+                    .filter(|l| l[0] > c.snap.cores() as f64)
+                    .map(|l| format!("{:.0} programs want to run on {} cores (load average)", l[0], c.snap.cores())),
+            )
             .proof_if(c.snap.cpu.stalled.filter(|s| *s >= 5.0).map(|s| format!("Programs waited for a free core {s:.0}% of the time")))
             .fix(c.apps.iter().filter(|a| a.cpu >= 50.0).find_map(|a| c.quit(a))),
     )

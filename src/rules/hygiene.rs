@@ -132,11 +132,17 @@ fn zombies(c: &Ctx) -> Option<Hit> {
     }
     let (pid, count) = parents.into_iter().max_by_key(|(pid, n)| (*n, *pid))?;
     let parent = c.snap.processes.iter().find(|p| p.pid == pid).map_or("an unknown program", |p| p.app.as_str());
-    let restart = format!("Restart {parent}. That clears them all at once.");
+    // Process 1 runs everything else, so restarting it means starting over.
+    let restart = match pid {
+        0 | 1 if c.snap.container.is_some() => "the container",
+        0 | 1 => "the computer",
+        _ => parent,
+    };
+    let step = format!("Restart {restart}. That clears them all at once.");
     Some(
         Hit::new(if dead.len() >= 500 { Medium } else { Low }, 90, format!("{} dead processes were never cleaned up", dead.len()))
             .proof(format!("{count} of them were started by {parent} (pid {pid})"))
-            .fix(Fix::guide(format!("Restart {parent}"), "clears the leftovers", &[&restart])),
+            .fix(Fix::guide(format!("Restart {restart}"), "clears the leftovers", &[&step])),
     )
 }
 

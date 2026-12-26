@@ -84,7 +84,7 @@ const KNOWN: &[(&str, Kind, &[&str])] = {
         ("Time Machine", Backup, &["backupd*"]),
         ("Backblaze", Backup, &["bztransmit*", "bzserv", "bzfilelist*", "backblaze*"]),
         ("Arq", Backup, &["arqagent", "arq"]),
-        ("a backup", Backup, &["restic", "borg", "duplicity", "duplicati*", "kopia", "rdiff-backup", "timeshift*", "deja-dup*"]),
+        ("a backup tool", Backup, &["restic", "borg", "duplicity", "duplicati*", "kopia", "rdiff-backup", "timeshift*", "deja-dup*"]),
         ("rsync", Backup, &["rsync"]),
         ("iCloud", Sync, &["bird", "cloudd", "fileproviderd"]),
         ("Dropbox", Sync, &["dropbox*"]),

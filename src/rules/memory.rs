@@ -122,9 +122,11 @@ fn swap_thrash(c: &Ctx) -> Option<Hit> {
         60
     };
     let swap = fmt::mem(m.swap_used);
-    let headline = match c.apps.first() {
-        Some(a) => format!("{} uses {} and you're swapping {swap}", fmt::capital(a.name), fmt::mem(a.mem)),
-        None => format!("Memory is full and you're swapping {swap}"),
+    let amount = if m.swap_used >= 100 * MB { swap.clone() } else { fmt::rate(rate) };
+    // Blame an app only when it holds enough to make a difference.
+    let headline = match c.apps.first().filter(|a| c.ram_share(a.mem) >= 5.0) {
+        Some(a) => format!("{} uses {} and you're swapping {amount}", fmt::capital(a.name), fmt::mem(a.mem)),
+        None => format!("Memory is full and you're swapping {amount}"),
     };
     let mut hit = Hit::new(severity, confidence, headline);
     hit = match (rate > 0.0, stalled) {
@@ -305,12 +307,10 @@ fn code_intelligence(c: &Ctx) -> Option<Hit> {
     Some(
         Hit::new(if share >= 25.0 || app.cpu >= 200.0 { Medium } else { Low }, 85, format!("Your code editor's helpers use {what}"))
             .app(app)
-            .proof(format!(
-                "{n} language server process{}, the biggest is {} with {}",
-                if n == 1 { "" } else { "es" },
-                big.name,
-                fmt::mem(big.mem)
-            ))
+            .proof(match n {
+                1 => format!("All of it is {}", big.name),
+                _ => format!("{n} language server processes, the biggest is {} with {}", big.name, fmt::mem(big.mem)),
+            })
             .fix(Fix::guide(
                 "Trim your editor's helpers",
                 format!("frees up to {}", fmt::mem(app.mem)),

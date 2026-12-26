@@ -5,6 +5,7 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 ## [Unreleased]
 
 - A cause that whyslow can't fix for you now says what you can do yourself.
+- Clearer words in rare cases: who is to blame for swapping, flooded logs, and dead processes left by process 1.
 - Linux with compressed swap: a program that hits its own memory limit no longer means "memory is full".
 
 ## [0.1.1] - 2026-12-26

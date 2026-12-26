@@ -170,7 +170,7 @@ fn background(c: &Ctx, kind: Kind, verb: &str, fix: fn(&Ctx) -> Fix) -> Option<H
         Hit::new(severity, 90, format!("{} {verb}, using {}", fmt::capital(app.name), fmt::list(&uses)))
             .app(app)
             .proof(format!("Busiest process: {} (pid {})", top.name, top.pid))
-            .proof("It works in the background and stops by itself")
+            .proof_if((kind != Kind::Logger).then(|| "It works in the background and stops by itself".into()))
             .fix(fix(c)),
     )
 }

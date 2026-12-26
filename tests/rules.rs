@@ -155,6 +155,35 @@ fn one_busy_second_is_no_single_core_limit() {
     assert_eq!(ids(&run(&s)), Vec::<&str>::new());
 }
 
+/// The whole text of one cause, for checks on the wording.
+fn text(s: &Snapshot, id: &str) -> String {
+    let causes = run(s);
+    let cause = causes.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("no {id} in {:?}", ids(&causes)));
+    whyslow::report::cause_block(1, cause, &whyslow::style::Style::plain(200), false).join("\n")
+}
+
+#[test]
+fn blame_is_fair() {
+    // The biggest app is tiny, and nothing says how much is swapped.
+    let mut s = healthy(Os::Windows);
+    s.memory.available = GB;
+    (s.memory.swap_in, s.memory.swap_out) = (None, Some(30e6));
+    assert!(text(&s, "swap-thrash").contains("Memory is full and you're swapping 30 MB/s"), "{}", text(&s, "swap-thrash"));
+
+    // Restarting process 1 is not something anyone can do.
+    let mut s = healthy(Os::Linux);
+    (0..30).for_each(|_| add(&mut s, "defunct", "", 0, 0.0).state = State::Zombie);
+    s.processes.iter_mut().for_each(|p| p.ppid = 1);
+    assert!(text(&s, "zombies").contains("-> Restart the computer"), "{}", text(&s, "zombies"));
+    s.container = Some(Container::default());
+    assert!(text(&s, "zombies").contains("-> Restart the container"), "{}", text(&s, "zombies"));
+
+    // A flooded log does not end by itself.
+    let mut s = healthy(Os::Linux);
+    add(&mut s, "systemd-journal", "/usr/lib/systemd/systemd-journald", 100, 85.0).mine = false;
+    assert!(!text(&s, "log-flood").contains("stops by itself"));
+}
+
 #[test]
 fn one_program_at_its_own_limit_does_not_fill_the_memory() {
     let mut s = healthy(Os::Linux);
