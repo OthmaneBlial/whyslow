@@ -108,7 +108,7 @@ fn startup(c: &Ctx) -> Option<Hit> {
         Os::Linux => &["Your desktop's Startup Applications settings list them all."][..],
     };
     let guide = Fix::guide("Choose what starts with the computer", "faster logins", steps);
-    let fix = if mine.is_empty() || c.snap.os == Os::Windows {
+    let fix = if mine.is_empty() {
         guide
     } else {
         Fix { label: "Choose startup items to turn off".into(), action: Action::DisableStartup { items: mine }, ..guide }

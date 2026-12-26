@@ -324,6 +324,15 @@ fn turn_off(item: &StartupItem) -> Option<String> {
             std::fs::write(&item.source, hide_entry(&text)?).ok()?;
             Some(format!("remove the line Hidden=true from {}", item.source))
         }
+        #[cfg(windows)]
+        StartupKind::Registry | StartupKind::StartupFolder => {
+            // The same switch as in Task Manager, so it can be turned on again there.
+            let folder = item.kind == StartupKind::StartupFolder;
+            let key = format!(r"HKCU\{}\{}", crate::collect::STARTUP_APPROVED, if folder { "StartupFolder" } else { "Run" });
+            let name = if folder { Path::new(&item.source).file_name()?.to_str()? } else { &item.name };
+            succeeds("reg", &["add", &key, "/v", name, "/t", "REG_BINARY", "/d", "030000000000000000000000", "/f"])
+                .then(|| "Task Manager > Startup apps".into())
+        }
         _ => None,
     }
 }
@@ -364,6 +373,23 @@ mod tests {
         assert!(cache.is_dir() && std::fs::read_dir(&cache).unwrap().next().is_none());
         assert_eq!(std::fs::read_to_string(precious.join("thesis.txt")).unwrap(), "42");
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Uses an entry of its own that starts nothing, and removes every trace of it.
+    #[cfg(windows)]
+    #[test]
+    fn startup_apps_can_be_turned_off() {
+        let run = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        let approved = format!(r"HKCU\{}\Run", crate::collect::STARTUP_APPROVED);
+        let name = format!("whyslow test {}", std::process::id());
+        assert!(succeeds("reg", &["add", run, "/v", &name, "/d", "whyslow-test", "/f"]));
+        let find = || crate::collect::startup().into_iter().find(|i| i.name == name);
+        let undo = find().as_ref().and_then(turn_off);
+        let left = find();
+        for key in [run, &approved] {
+            assert!(succeeds("reg", &["delete", key, "/v", &name, "/f"]));
+        }
+        assert!(undo.is_some() && left.is_none());
     }
 
     #[cfg(unix)]

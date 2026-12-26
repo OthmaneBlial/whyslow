@@ -12,6 +12,10 @@ mod platform;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod platform;
+#[cfg(windows)]
+pub(crate) use platform::STARTUP_APPROVED;
+#[cfg(all(windows, test))]
+pub(crate) use platform::startup;
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 #[path = "other.rs"]
 mod platform;

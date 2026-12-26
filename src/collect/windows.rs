@@ -138,14 +138,19 @@ fn power() -> Power {
     }
 }
 
-fn startup() -> Vec<StartupItem> {
+/// Where Task Manager remembers which startup apps are turned off.
+pub(crate) const STARTUP_APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
+
+pub(crate) fn startup() -> Vec<StartupItem> {
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
+    let turned_off = |key: String| -> Vec<String> {
+        let approved = run("reg", &["query", &key]).unwrap_or_default();
+        values(&approved).into_iter().filter(|(_, v)| disabled(v)).map(|(n, _)| n).collect()
+    };
     let mut items = vec![];
     for (hive, mine) in [("HKCU", true), ("HKLM", false)] {
         let key = format!(r"{hive}\{RUN}");
-        let approved = run("reg", &["query", &format!(r"{hive}\{APPROVED}\Run")]).unwrap_or_default();
-        let off: Vec<String> = values(&approved).into_iter().filter(|(_, v)| disabled(v)).map(|(n, _)| n).collect();
+        let off = turned_off(format!(r"{hive}\{STARTUP_APPROVED}\Run"));
         for (name, _) in values(&run("reg", &["query", &key]).unwrap_or_default()) {
             if !off.contains(&name) {
                 items.push(StartupItem { name, kind: StartupKind::Registry, source: key.clone(), mine });
@@ -153,9 +158,11 @@ fn startup() -> Vec<StartupItem> {
         }
     }
     let folder = home_dir().map(|h| h.join(r"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup"));
+    let off = turned_off(format!(r"HKCU\{STARTUP_APPROVED}\StartupFolder"));
     for path in folder.and_then(|f| std::fs::read_dir(f).ok()).into_iter().flatten().flatten().map(|e| e.path()) {
         let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        if !name.eq_ignore_ascii_case("desktop") {
+        let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if !name.eq_ignore_ascii_case("desktop") && !off.contains(&file) {
             items.push(StartupItem { name, kind: StartupKind::StartupFolder, source: path.display().to_string(), mine: true });
         }
     }
