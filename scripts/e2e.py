@@ -19,29 +19,20 @@ def open_terminal(command, env):
 
         p = PtyProcess.spawn(command, env=env, dimensions=(50, 200))
         return lambda: p.read(65536), lambda text: p.write(text.replace("\n", "\r\n")), lambda: p.terminate(force=True)
-    import pty
+    import fcntl, pty, struct, termios
 
     pid, fd = pty.fork()
     if pid == 0:
+        fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 200, 0, 0))
         os.execve(command[0], command, env)
     read = lambda: os.read(fd, 65536).decode(errors="replace")
     return read, lambda text: os.write(fd, text.encode()), lambda: os.kill(pid, 9)
 
 
-def fix(rule, thresholds, answers, home=None):
-    """Runs `whyslow --fix` with one rule. Each answer waits for its text, so nothing unexpected gets a yes."""
-    config = tempfile.mkdtemp()
-    os.mkdir(f"{config}/whyslow")
-    others = [r for r in all_rules if r != rule]
-    text = f"[ignore]\nrules = {json.dumps(others)}\n[history]\nsave = false\n[thresholds]\n{thresholds}\n"
-    pathlib.Path(config, "whyslow/config.toml").write_text(text)
-    if rule == "startup-bloat" and not mac and not windows:
-        os.mkdir(f"{config}/autostart")
-        pathlib.Path(config, "autostart/dummy.desktop").write_text("[Desktop Entry]\nName=Dummy\nExec=true\n")
-    env = dict(os.environ, XDG_CONFIG_HOME=config, TERM="dumb", COLUMNS="200")
-    if home:
-        env["USERPROFILE" if windows else "HOME"] = home
-    read, write, stop = open_terminal([whyslow, "--fix", "--plain"], env)
+def talk(arguments, answers, env):
+    """Runs whyslow in a pretend terminal. Each answer waits for its text, so nothing unexpected gets a yes."""
+    answers = list(answers)
+    read, write, stop = open_terminal([whyslow, *arguments], env)
     pieces = queue.Queue()
 
     def listen():
@@ -59,7 +50,7 @@ def fix(rule, thresholds, answers, home=None):
             piece = pieces.get(timeout=max(0, deadline - time.time()))
         except queue.Empty:
             stop()
-            break
+            raise SystemExit(f"{output}\nwhyslow {arguments} did not end")
         if piece is None:
             break
         # Windows moves the cursor instead of writing spaces, and sets the window title.
@@ -67,10 +58,31 @@ def fix(rule, thresholds, answers, home=None):
         if answers and (found := re.search(answers[0][0], output[seen:], re.S)):
             seen += found.end()
             write(answers.pop(0)[1])
+    assert not answers, f"{output}\nwhyslow never said {answers[0][0]!r}"
+    return output
+
+
+def fix(rule, thresholds, answers, home=None):
+    """Runs `whyslow --fix` with one rule."""
+    config = tempfile.mkdtemp()
+    os.mkdir(f"{config}/whyslow")
+    others = [r for r in all_rules if r != rule]
+    text = f"[ignore]\nrules = {json.dumps(others)}\n[history]\nsave = false\n[thresholds]\n{thresholds}\n"
+    pathlib.Path(config, "whyslow/config.toml").write_text(text)
+    if rule == "startup-bloat" and not mac and not windows:
+        os.mkdir(f"{config}/autostart")
+        pathlib.Path(config, "autostart/dummy.desktop").write_text("[Desktop Entry]\nName=Dummy\nExec=true\n")
+    env = dict(os.environ, XDG_CONFIG_HOME=config, TERM="dumb", COLUMNS="200")
+    if home:
+        env["USERPROFILE" if windows else "HOME"] = home
+    output = talk(["--fix", "--plain"], answers, env)
     print(output)
-    assert not answers, f"whyslow never asked {answers[0][0]!r}"
     return config, output
 
+
+# The live view of this computer: next cause, roast mode, quit. Blank cells are not drawn, hence the ` *`.
+talk(["--watch"], [(r"Biggest *apps.*What *happened.*quit", "j"), (".", "r"), (".", "q")], dict(os.environ, TERM="xterm-256color"))
+print("The live view works.")
 
 # A cache in a temporary home folder
 with tempfile.TemporaryDirectory() as home:
