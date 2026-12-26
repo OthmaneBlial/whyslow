@@ -2,19 +2,29 @@
 
 All notable changes to whyslow. Versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-26
 
-- Windows: notices a disk that can't keep up, swapping, and a processor that is held back by its firmware.
-- Windows: can turn off startup apps, with the same switch as Task Manager.
-- Windows: quitting asks every window of an app to close, and says so at once when a program has none.
-- Windows: `svchost` and its relatives are called "Windows itself".
-- `--ai`: the answer can't contain terminal codes.
-- `whyslow doctor | head -1` and the like end quietly.
-- Linux: the file cache of ZFS and of containers no longer counts as used memory.
-- Linux: one high reading from an AMD graphics chip is no longer enough to call it busy.
-- Linux: a QEMU virtual machine is no longer called "Android emulator", and long program names are shown in full.
+Fewer false alarms, and Windows catches up. New to whyslow? Start with the [website](https://othmaneblial.github.io/whyslow/).
+
+**Windows**
+
+- Notices a disk that can't keep up, swapping, and a processor that is held back by its firmware.
+- Can turn off startup apps, with the same switch as Task Manager.
+- Quitting asks every window of an app to close. When a program has none, whyslow says so at once.
+- `svchost` and its relatives are called "Windows itself".
+
+**Linux**
+
+- The file cache of ZFS and of containers no longer counts as used memory.
+- One high reading from an AMD graphics chip is no longer enough to call it busy.
+- A QEMU virtual machine is no longer called "Android emulator", and long program names are shown in full.
+
+**Everywhere**
+
 - A disk counts as full from 90%, but only with less than 100 GB free. Big drives are fine at 92%.
 - One busy second no longer means that an app "can only use one core".
+- The answer to `--ai` can't contain terminal codes.
+- `whyslow doctor | head -1` ends quietly, and `--watch` without a terminal says what is wrong.
 
 ## [0.1.0] - 2026-12-26
 
