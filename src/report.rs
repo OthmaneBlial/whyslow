@@ -67,7 +67,7 @@ pub fn render(d: &Diagnosis, st: &Style, roast: bool) -> String {
     if let Some(c) = d.causes.first() {
         line(st.dim(format!("More about one: whyslow --explain {}", c.id)));
     }
-    out
+    st.fit(&out)
 }
 
 fn not_slow(d: &Diagnosis) -> &'static str {

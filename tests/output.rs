@@ -72,7 +72,7 @@ fn whyslow(args: &[&str]) -> (bool, String, String) {
 fn dry_run_says_exactly_what_would_happen() {
     let (ok, out, _) = whyslow(&["--demo", "--dry-run", "--plain"]);
     assert!(ok);
-    insta::assert_snapshot!(out);
+    insta::assert_snapshot!(out.replace(std::path::MAIN_SEPARATOR, "/"));
 }
 
 #[test]

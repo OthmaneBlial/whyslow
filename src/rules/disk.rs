@@ -106,8 +106,10 @@ fn disk_busy(c: &Ctx) -> Option<Hit> {
     let rate = c.disk_total();
     let spinning = c.snap.system_disk().and_then(|d| d.spinning) == Some(true);
     let limit = c.cfg.thresholds.disk_mb_per_s * 1e6 * if spinning { 0.2 } else { 1.0 };
-    let busy = c.snap.disks.iter().filter_map(|d| d.busy).fold(0.0, f32::max);
-    let iowait = c.snap.cpu.iowait.unwrap_or(0.0);
+    let busiest = c.snap.disks.iter().filter_map(|d| d.busy).max_by(f32::total_cmp);
+    let busy = busiest.unwrap_or(0.0);
+    // Idle processors make this number look worse than it is, so a disk that is not busy overrules it.
+    let iowait = c.snap.cpu.iowait.filter(|_| busiest.is_none_or(|b| b >= 40.0)).unwrap_or(0.0);
     if busy < 80.0 && iowait < 15.0 && rate < limit {
         return None;
     }
@@ -121,7 +123,7 @@ fn disk_busy(c: &Ctx) -> Option<Hit> {
         None => "The disk is struggling to keep up".into(),
     };
     let hit = Hit::new(severity, if certain { 85 } else { 65 }, headline)
-        .proof(format!("Disk traffic: {}", fmt::rate(rate)))
+        .proof_if((rate >= 1e5).then(|| format!("Disk traffic: {}", fmt::rate(rate))))
         .proof_if((busy > 0.0).then(|| format!("The disk was busy {busy:.0}% of the time")))
         .proof_if((iowait >= 1.0).then(|| format!("The processor spent {iowait:.0}% of its time waiting for the disk")));
     Some(match app {

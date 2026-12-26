@@ -141,7 +141,7 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
 }
 
 pub(crate) fn counters() -> Counters {
-    Counters { disk_busy_ms: HashMap::new(), ..Default::default() }
+    Counters { disk_io: HashMap::new(), ..Default::default() }
 }
 
 pub(crate) fn net_counters() -> Option<Vec<NetRaw>> {
@@ -156,7 +156,7 @@ pub(crate) fn ignore_mount(_: &Path) -> bool {
     false
 }
 
-pub(crate) fn device_name(name: &OsStr) -> String {
+pub(crate) fn device_name(name: &OsStr, _: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 

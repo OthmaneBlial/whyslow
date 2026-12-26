@@ -273,11 +273,8 @@ fn fixes(cli: &Cli, cfg: &Config, d: &Diagnosis, source: Source, st: &Style) -> 
         let mut left = fixable;
         while !left.is_empty() {
             let keys: Vec<String> = left.iter().map(|(n, ..)| n.to_string()).collect();
-            print!(
-                "\n  {} {} ",
-                st.bold(Color::Cream, format!("Fix something? Press {}.", keys.join(", "))),
-                st.dim("Enter leaves everything as it is.")
-            );
+            let question = st.bold(Color::Cream, format!("Fix something? Press {}.", keys.join(", ")));
+            print!("\n{} ", st.fit(&format!("  {question} {}", st.dim("Enter leaves everything as it is."))));
             std::io::stdout().flush()?;
             let Some(n) = read_digit()? else { break };
             println!("{}", st.bold(Color::Marmalade, n.to_string()));
@@ -301,11 +298,11 @@ fn apply(fix: &Fix, source: Source, st: &Style) -> Result<bool> {
     if source == Source::Live {
         return act::offer(fix, st);
     }
-    println!("\n  {} {}", st.bold(Color::Mint, st.arrow()), st.bold(Color::Mint, format!("{}: {}", fix.label, fix.effect)));
+    act::announce(fix, st);
     if !fix.is_automatic() || !act::confirm("Fix it?", st) {
         return Ok(false);
     }
-    println!("  {}", st.paint(Color::Mint, "Done. (Demo laptop: nothing on your computer was touched.)"));
+    act::good(st, "Done. (Demo laptop: nothing on your computer was touched.)");
     Ok(true)
 }
 

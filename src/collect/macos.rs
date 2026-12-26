@@ -202,7 +202,7 @@ pub(crate) fn ignore_mount(mount: &Path) -> bool {
     mount == Path::new("/") || !mount.starts_with("/Volumes")
 }
 
-pub(crate) fn device_name(name: &OsStr) -> String {
+pub(crate) fn device_name(name: &OsStr, _: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 

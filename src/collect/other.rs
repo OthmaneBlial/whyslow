@@ -38,7 +38,7 @@ pub(crate) fn net_probe() -> Option<(Vec<NetRaw>, Vec<NetRaw>, f64)> {
 pub(crate) fn ignore_mount(_: &Path) -> bool {
     false
 }
-pub(crate) fn device_name(name: &OsStr) -> String {
+pub(crate) fn device_name(name: &OsStr, _: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 pub(crate) fn inodes_used(_: &Path) -> Option<f32> {

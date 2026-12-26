@@ -62,7 +62,8 @@ pub(crate) struct Counters {
     /// (periods, throttled periods) of our own cgroup.
     pub cgroup: Option<(u64, u64)>,
     /// Milliseconds with I/O in flight, by device name.
-    pub disk_busy_ms: HashMap<String, u64>,
+    /// Per kernel disk name: milliseconds busy, bytes read, bytes written.
+    pub disk_io: HashMap<String, [u64; 3]>,
 }
 
 /// Slow-changing facts, gathered before the measuring window so they do not disturb it.
@@ -199,8 +200,9 @@ impl Collector {
                 continue;
             }
             let usage = d.usage();
-            let device = platform::device_name(d.name());
-            let busy = c0.disk_busy_ms.get(&device).zip(c1.disk_busy_ms.get(&device));
+            let device = platform::device_name(d.name(), mount);
+            let io = c0.disk_io.get(&device).zip(c1.disk_io.get(&device));
+            let io = io.map(|(a, b)| [0, 1, 2].map(|i| b[i].saturating_sub(a[i]) as f64 / window));
             disks.push(Disk {
                 mount: mount.display().to_string(),
                 fs: d.file_system().to_string_lossy().into_owned(),
@@ -212,9 +214,9 @@ impl Collector {
                     DiskKind::Unknown(_) => None,
                 },
                 system: is_system,
-                read: usage.read_bytes as f64 / window,
-                write: usage.written_bytes as f64 / window,
-                busy: busy.map(|(a, b)| (b.saturating_sub(*a) as f64 / (window * 10.0)).min(100.0) as f32),
+                read: io.map_or(usage.read_bytes as f64 / window, |io| io[1]),
+                write: io.map_or(usage.written_bytes as f64 / window, |io| io[2]),
+                busy: io.map(|io| (io[0] / 10.0).min(100.0) as f32),
                 inodes_used: platform::inodes_used(mount),
             });
         }

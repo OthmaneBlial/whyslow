@@ -11,7 +11,7 @@ expression: "history::render(&tired(), &after, &Style::plain(80))"
   Freed 9.3 GB of memory, 3 cores and 24 GB of disk space in 1 minute. No
   longer running: Chrome and Docker.
 
-  Solved
+  No longer a problem
   - Out of memory, using the disk instead
   - The disk is almost full
   - Containers or virtual machines are running

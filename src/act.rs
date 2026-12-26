@@ -16,15 +16,19 @@ const PATIENCE: Duration = Duration::from_secs(10);
 
 /// Asks a yes or no question. Anything but y or yes means no, including Enter and end of input.
 pub fn confirm(question: &str, st: &Style) -> bool {
-    print!("  {} {} ", st.bold(Color::Cream, question), st.dim("[y/N]"));
+    print!("{} ", st.fit(&format!("  {} {}", st.bold(Color::Cream, question), st.dim("[y/N]"))));
     let _ = std::io::stdout().flush();
     let mut answer = String::new();
     std::io::stdin().read_line(&mut answer).is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
 }
 
+pub fn announce(fix: &Fix, st: &Style) {
+    println!("\n{}", st.fit(&format!("  {}", st.bold(Color::Mint, format!("{} {}: {}", st.arrow(), fix.label, fix.effect)))));
+}
+
 /// Shows one fix, asks, and does it. Returns whether something changed.
 pub fn offer(fix: &Fix, st: &Style) -> Result<bool> {
-    println!("\n  {} {}", st.bold(Color::Mint, st.arrow()), st.bold(Color::Mint, format!("{}: {}", fix.label, fix.effect)));
+    announce(fix, st);
     for step in &fix.steps {
         for (i, l) in wrap(step, st.width - 6).into_iter().enumerate() {
             println!("    {} {l}", st.dim(if i == 0 { st.bullet() } else { " " }));
@@ -55,12 +59,12 @@ pub fn offer(fix: &Fix, st: &Style) -> Result<bool> {
     }
 }
 
-fn good(st: &Style, text: impl AsRef<str>) {
-    println!("  {}", st.paint(Color::Mint, text));
+pub fn good(st: &Style, text: impl AsRef<str>) {
+    println!("{}", st.fit(&format!("  {}", st.paint(Color::Mint, text))));
 }
 
 fn bad(st: &Style, text: impl AsRef<str>) {
-    println!("  {}", st.paint(Color::Honey, text));
+    println!("{}", st.fit(&format!("  {}", st.paint(Color::Honey, text))));
 }
 
 fn succeeds(program: &str, args: &[impl AsRef<std::ffi::OsStr>]) -> bool {

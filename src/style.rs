@@ -130,6 +130,41 @@ impl Style {
         if self.depth == Depth::None { text.to_string() } else { format!("\x1b[{code}m{text}\x1b[0m") }
     }
 
+    /// Breaks coloured lines that are too long for the terminal, at spaces, and indents what follows.
+    pub fn fit(&self, text: &str) -> String {
+        let mut out = String::new();
+        for line in text.split_inclusive('\n') {
+            let indent = line.len() - line.trim_start_matches(' ').len();
+            let (mut column, mut in_code, mut hang) = (0, false, 0);
+            // Where the current row could break: position in `out`, and how much of the row that keeps.
+            let mut space = None;
+            for (i, c) in line.char_indices() {
+                out.push(c);
+                match c {
+                    '\x1b' => in_code = true,
+                    'm' if in_code => in_code = false,
+                    '\n' => {}
+                    _ if in_code => {}
+                    _ => {
+                        if column == indent && !c.is_alphanumeric() {
+                            hang = 2; // text after a bullet or an arrow stays in line
+                        }
+                        if c == ' ' && i >= indent {
+                            space = Some((out.len() - 1, column));
+                        }
+                        column += 1;
+                        if let Some((at, kept)) = space.filter(|_| column > self.width && c != ' ') {
+                            out.replace_range(at..=at, &format!("\n{}", " ".repeat(indent + hang)));
+                            column = column - kept - 1 + indent + hang;
+                            space = None;
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// A filled bar, `width` cells wide.
     pub fn bar(&self, percent: f64, width: usize, color: Color) -> String {
         let (full, empty) = if self.ascii { ("#", "-") } else { ("█", "░") };
@@ -179,6 +214,10 @@ mod tests {
     fn wraps_and_draws() {
         assert_eq!(wrap("one two three", 7), ["one two", "three"]);
         assert_eq!(wrap("unbreakable", 3), ["unbreakable"]);
+        assert_eq!(Style::plain(12).fit("  one two three four\n  ok\n"), "  one two\n  three four\n  ok\n");
+        assert_eq!(Style::plain(9).fit("  \x1b[1mone two\x1b[0m "), "  \x1b[1mone two\x1b[0m ");
+        assert_eq!(Style::plain(8).fit("  \x1b[1mone two\x1b[0m"), "  \x1b[1mone\n  two\x1b[0m");
+        assert_eq!(Style::plain(8).fit("- one two"), "- one\n  two");
         assert_eq!(Style::plain(80).bar(50.0, 4, Color::Mint), "##--");
         assert_eq!(Style::plain(80).bar(900.0, 4, Color::Mint), "####");
     }

@@ -144,11 +144,17 @@ pub fn render(before: &Diagnosis, after: &Diagnosis, st: &Style) -> String {
     let left: Vec<_> = after.culprits().filter(|c| old.contains(&c.id)).collect();
     let fresh: Vec<_> = after.culprits().filter(|c| !old.contains(&c.id)).collect();
     let solved: Vec<_> = before.culprits().filter(|c| !new.contains(&c.id)).collect();
-    for (heading, causes, color) in [("Solved", solved, Color::Mint), ("Still there", left, Color::Honey), ("New", fresh, Color::Tomato)] {
+    for (heading, causes, color) in
+        [("No longer a problem", solved, Color::Mint), ("Still there", left, Color::Honey), ("New", fresh, Color::Tomato)]
+    {
         if !causes.is_empty() {
             out += &format!("\n  {}\n", st.dim(heading));
             for c in causes {
-                out += &format!("  {} {}\n", st.paint(color, st.bullet()), if heading == "Solved" { c.title } else { &c.headline });
+                out += &format!(
+                    "  {} {}\n",
+                    st.paint(color, st.bullet()),
+                    if heading == "No longer a problem" { c.title } else { &c.headline }
+                );
             }
         }
     }
