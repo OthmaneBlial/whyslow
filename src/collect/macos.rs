@@ -132,8 +132,8 @@ pub(crate) fn processes(_: &mut System) -> Vec<Raw> {
 /// Mail, App Store and many others show web pages with the same helpers as Safari.
 fn find_owners(procs: &mut [Raw]) {
     type Responsible = unsafe extern "C" fn(libc::pid_t) -> libc::pid_t;
-    // Activity Monitor uses this function to group processes. It isn't documented, so whyslow must run without it too.
-    // SAFETY: the name is a valid C string, and the function has had this signature since macOS 10.14.
+    // This function isn't documented, so whyslow must run without it too.
+    // SAFETY: the name is a valid C string, and the function takes and returns a pid.
     let responsible: Option<Responsible> =
         unsafe { std::mem::transmute(libc::dlsym(libc::RTLD_DEFAULT, c"responsibility_get_pid_responsible_for_pid".as_ptr())) };
     let Some(responsible) = responsible else { return };

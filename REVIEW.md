@@ -11,6 +11,25 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 | low | Windows always gets the colours for a dark terminal. |
 | low | Nobody has run whyslow on a physical Linux or Windows computer yet. CI runs it on virtual machines, makes them slow, and lets it fix them. |
 
+## Review 4, 2026-12-26 19:45
+
+The question this time: does it also work with the real thing? Until now, programs called "chrome" played the part of Chrome in the tests. Now CI opens ten heavy tabs in a real Chrome and a real Firefox and lets whyslow quit them.
+
+| Severity | Finding | Status |
+| --- | --- | --- |
+| high | On Linux, whyslow found no tabs in a real Chrome. Its processes replace their arguments with one long string, which the stand-ins didn't. Apps that are secretly browsers were missed for the same reason. | Fixed, and tested with real browsers from now on. |
+| high | On a Mac, whyslow found no tabs in Chrome 159, which renamed its helpers. | Fixed. |
+| high | On Linux, a network drive that stopped answering made whyslow wait forever, although that is one of the problems it should explain. | Fixed. Network drives are asked in the background, and the silent one is reported by name. CI freezes one to check. |
+| medium | On Linux, starting a big app looked like "something starts 133 programs per second", because the kernel counts threads too. | Fixed. Only what starts and ends counts. |
+| medium | On Linux, programs that read from a slow disk were called frozen. | Fixed. Frozen means no progress at all between two looks. |
+| medium | On a Mac, web pages inside other apps were counted as Safari, even when Safari wasn't running. | Fixed. macOS knows which app they belong to. |
+| medium | The file cache of ZFS and of containers counted as used memory. | Fixed. |
+| medium | Tabs of Firefox were only counted on Linux. | Fixed. |
+| medium | A cause that whyslow may not fix, like a system program that uses too much, ended without advice. | Fixed. It says what you can do. |
+| low | Odd sentences in rare cases: "Launchd uses 20 MB and you're swapping 0 KB", "Restart launchd", "1 programs want to run on 8 cores". | Fixed, after reading the text of all 42 rules on all three systems. |
+
+Every way to install v0.1.1 was tried again on fresh Linux and Windows machines, and the installer also on Alpine, Fedora, Debian, Rocky Linux 8 and openSUSE.
+
 ## Review 3, 2026-12-26 17:45
 
 This time with a Windows machine that really quits programs, and a script that makes computers slow on purpose.
