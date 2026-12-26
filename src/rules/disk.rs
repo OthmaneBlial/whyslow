@@ -60,9 +60,7 @@ fn disk_full(c: &Ctx) -> Option<Hit> {
     let d = c.snap.system_disk()?;
     let used = d.used_pct();
     let small = (c.cfg.thresholds.disk_free_gb * 1e9) as u64;
-    // 90% of a 4 TB drive still leaves plenty of room to work with.
-    let crowded = used as f64 >= c.cfg.thresholds.disk_percent && d.free < 100_000_000_000;
-    if !crowded && d.free >= small {
+    if !d.crowded(c.cfg.thresholds.disk_percent) && d.free >= small {
         return None;
     }
     let severity = if used >= 98.0 || d.free < 3_000_000_000 {

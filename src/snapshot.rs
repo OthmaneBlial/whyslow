@@ -147,6 +147,10 @@ pub struct Disk {
 }
 
 impl Disk {
+    /// This full, and without much room left. 90% of a 4 TB drive still leaves plenty.
+    pub fn crowded(&self, percent: f64) -> bool {
+        self.used_pct() as f64 >= percent && self.free < 100_000_000_000
+    }
     pub fn used_pct(&self) -> f32 {
         pct(self.total.saturating_sub(self.free), self.total)
     }

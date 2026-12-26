@@ -132,6 +132,9 @@ pub fn run() -> Result<()> {
     let cfg = config::load()?;
     let roast = cli.roast || cfg.roast;
     if cli.watch {
+        if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
+            bail!("--watch needs a terminal. For scripts there is --json.");
+        }
         return watch::run(cfg, style, roast, cli.demo);
     }
 

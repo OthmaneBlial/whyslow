@@ -70,6 +70,10 @@ pub(crate) struct Counters {
     pub cgroup: Option<(u64, u64)>,
     /// Programs started since the computer did.
     pub spawned: Option<u64>,
+    /// Memory that counts as used, but is given back as soon as a program needs it.
+    pub reclaimable: u64,
+    /// How busy the graphics chip is at this moment, in percent.
+    pub gpu: Option<f32>,
     /// Per kernel disk name: milliseconds busy, bytes read, bytes written.
     pub disk_io: HashMap<String, [u64; 3]>,
 }
@@ -108,8 +112,9 @@ pub struct Collector {
     /// The end of the previous look is the start of the next one.
     last: Option<Sample>,
     caches: Option<(Instant, Vec<Cache>)>,
-    /// Look for caches to clean when the disk is fuller than this.
+    /// Look for caches to clean when the disk is fuller than this, or has fewer bytes left.
     disk_percent: f64,
+    disk_free: u64,
 }
 
 impl Collector {
@@ -128,6 +133,7 @@ impl Collector {
             last: None,
             caches: None,
             disk_percent: cfg.thresholds.disk_percent.min(85.0),
+            disk_free: (cfg.thresholds.disk_free_gb.max(20.0) * 1e9) as u64,
         }
     }
 
@@ -165,7 +171,8 @@ impl Collector {
             cpu_brand: self.sys.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default(),
             uptime_s: System::uptime().unwrap_or(0),
             window_s: window,
-            gpu: self.facts.gpu,
+            // Single readings jump around, so both have to be high.
+            gpu: c0.gpu.zip(c1.gpu).map(|(a, b)| a.min(b)).or(self.facts.gpu),
             spawned: rate(c0.spawned, c1.spawned, window).map(|r| r as f32),
             thermal: self.facts.thermal.clone(),
             power: self.facts.power.clone(),
@@ -192,7 +199,7 @@ impl Collector {
             total: self.sys.total_memory(),
             // What sysinfo calls available on macOS includes memory that is in use but could be compressed.
             // Its used memory is the number Activity Monitor shows.
-            available: self.sys.total_memory().saturating_sub(self.sys.used_memory()),
+            available: self.sys.total_memory().saturating_sub(self.sys.used_memory().saturating_sub(c1.reclaimable)),
             swap_total: self.sys.total_swap(),
             swap_used: self.sys.used_swap(),
             swap_in: rate(c0.swap_in, c1.swap_in, window),
@@ -209,7 +216,7 @@ impl Collector {
         if gpu > 0.0 || cfg!(target_os = "macos") {
             snap.gpu = Some(gpu.min(100.0));
         }
-        let low = snap.system_disk().is_some_and(|d| d.used_pct() as f64 > self.disk_percent || d.free < 20 * GB);
+        let low = snap.system_disk().is_some_and(|d| d.crowded(self.disk_percent) || d.free < self.disk_free);
         if low {
             // Walking through big folders is real work, so the live view does it rarely.
             if self.caches.as_ref().is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(120)) {

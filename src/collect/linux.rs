@@ -25,7 +25,7 @@ pub(crate) fn facts() -> Facts {
         power: power(),
         clock_cap: clock_cap(),
         container: container(),
-        gpu: gpu(),
+        gpu: nvidia_gpu(),
         wifi_dbm: read("/proc/net/wireless").and_then(|t| parse_wireless(&t)),
         zram: read("/proc/swaps").is_some_and(|s| only_zram(&s)),
         startup: startup(),
@@ -42,13 +42,14 @@ fn number(path: impl AsRef<Path>) -> Option<u64> {
     read(path)?.parse().ok()
 }
 
-/// AMD's driver tells how busy the chip is. For Nvidia's we have to ask its own tool.
-fn gpu() -> Option<f32> {
+/// AMD's driver tells how busy the chip is.
+fn amd_gpu() -> Option<f32> {
     let cards = std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten();
-    let amd = cards.filter_map(|c| number(c.path().join("device/gpu_busy_percent"))).max();
-    if let Some(busy) = amd {
-        return Some(busy as f32);
-    }
+    cards.filter_map(|c| number(c.path().join("device/gpu_busy_percent"))).max().map(|busy| busy as f32)
+}
+
+/// For Nvidia's we have to ask its own tool.
+fn nvidia_gpu() -> Option<f32> {
     // A sleeping laptop chip would need seconds, and power, to wake up for the question.
     let mut nvidia = std::fs::read_dir("/sys/bus/pci/drivers/nvidia").ok()?.flatten().map(|d| d.path().join("power/runtime_status"));
     nvidia.any(|status| read(status).as_deref() == Some("active")).then_some(())?;
@@ -118,12 +119,21 @@ fn container() -> Option<Container> {
         Some(quota.parse::<f32>().ok()? / period.parse::<f32>().ok()?)
     });
     let mem_limit = number(cg.join("memory.max"));
-    (cpu_limit.is_some() || mem_limit.is_some()).then(|| Container {
-        cpu_limit,
-        mem_limit,
-        mem_used: number(cg.join("memory.current")),
-        throttled: None,
-    })
+    let mem_stat = read(cg.join("memory.stat")).unwrap_or_default();
+    let mem_used = number(cg.join("memory.current")).map(|used| used.saturating_sub(file_cache(&mem_stat)));
+    (cpu_limit.is_some() || mem_limit.is_some()).then_some(Container { cpu_limit, mem_limit, mem_used, throttled: None })
+}
+
+/// Files a container has read stay in its memory until something else needs the room.
+fn file_cache(memory_stat: &str) -> u64 {
+    let value = |key: &str| memory_stat.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<u64>().ok()).unwrap_or(0);
+    value("active_file ") + value("inactive_file ")
+}
+
+/// The same for ZFS, which keeps files in a cache that Linux counts as used memory.
+fn zfs_cache(arcstats: &str) -> u64 {
+    let value = |key: &str| arcstats.lines().find_map(|l| l.strip_prefix(key)?.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(0);
+    value("size ").saturating_sub(value("c_min "))
 }
 
 fn startup() -> Vec<StartupItem> {
@@ -258,6 +268,8 @@ pub(crate) fn counters() -> Counters {
         cpu_stall: read("/proc/pressure/cpu").and_then(|t| parse_stall(&t)),
         mem_stall: read("/proc/pressure/memory").and_then(|t| parse_stall(&t)),
         throttle_ms,
+        reclaimable: read("/proc/spl/kstat/zfs/arcstats").map_or(0, |t| zfs_cache(&t)),
+        gpu: amd_gpu(),
         cgroup: cg("nr_periods ").zip(cg("nr_throttled ")),
         disk_io: read("/proc/diskstats").unwrap_or_default().lines().filter_map(parse_diskstat).collect(),
     }
@@ -347,6 +359,13 @@ pub(crate) fn inodes_used(mount: &Path) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn caches_are_not_used_memory() {
+        assert_eq!(file_cache("anon 9000\nfile 700\nshmem 100\ninactive_file 400\nactive_file 200\n"), 600);
+        let arc = "13 1 0x01 147 39984 5 9\nname                            type data\nhits                            4    8\nc_min                           4    1000\nsize                            4    9000\n";
+        assert_eq!((zfs_cache(arc), zfs_cache("")), (8000, 0));
+    }
 
     #[test]
     fn reads_proc_files() {

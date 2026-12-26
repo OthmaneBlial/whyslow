@@ -50,13 +50,13 @@ def running(*commands, wait=3):
             p.wait()
 
 
-def expect(rule, says="", thresholds="", options=(), command=(whyslow,)):
+def expect(rule, says="", thresholds="", options=(), command=(whyslow,), noticed=True):
     (folder / "whyslow").mkdir(exist_ok=True)
     (folder / "whyslow/config.toml").write_text(f"[history]\nsave = false\n[thresholds]\n{thresholds}\n")
     env = dict(os.environ, XDG_CONFIG_HOME=str(folder))
     causes = json.loads(subprocess.check_output([*command, "--json", *options], env=env))["causes"]
     hit = next((c for c in causes if c["id"] == rule), None)
-    good = hit is not None and says.lower() in hit["headline"].lower()
+    good = hit is not None and says.lower() in hit["headline"].lower() if noticed else hit is None
     print(f"{'ok    ' if good else 'FAILED'} {rule}: {hit['headline'] if hit else 'not noticed'}", flush=True)
     if not good:
         failed.append(rule)
@@ -123,8 +123,12 @@ if in_ci and linux:
     # The same system as this one, so that the program finds its libraries
     image = f"ubuntu:{platform.freedesktop_os_release()['VERSION_ID']}"
     busy = "while :; do :; done & while :; do :; done & sleep 3; /whyslow \"$@\""
-    docker = ["docker", "run", "--rm", "--cpus", "0.5", "-v", f"{whyslow}:/whyslow", image, "bash", "-c", busy, "bash"]
-    expect("container-limits", "0.5 CPUs", command=docker)
+    docker = ["docker", "run", "--rm", "-v", f"{whyslow}:/whyslow"]
+    expect("container-limits", "0.5 CPUs", command=[*docker, "--cpus", "0.5", image, "bash", "-c", busy, "bash"])
+
+    # Files in the cache fill the memory of a container, but nothing is wrong with that
+    read = "head -c 600M /dev/zero > /big; sync; cat /big > /dev/null; /whyslow \"$@\""
+    expect("container-limits", command=[*docker, "--memory", "300m", image, "bash", "-c", read, "bash"], noticed=False)
 
 shutil.rmtree(folder)
 sys.exit(f"Not noticed: {', '.join(failed)}" if failed else 0)

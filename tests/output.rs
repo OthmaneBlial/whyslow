@@ -132,6 +132,8 @@ fn mistakes_get_helpful_answers() {
     assert!(!ok && err.contains("not a whyslow snapshot"), "{err}");
     let (ok, _, err) = whyslow(&["--demo", "--fix"]);
     assert!(!ok && err.contains("terminal"), "{err}");
+    let (ok, _, err) = whyslow(&["--watch"]);
+    assert!(!ok && err.contains("needs a terminal"), "{err}");
 }
 
 #[test]
