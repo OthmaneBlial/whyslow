@@ -4,6 +4,8 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 
 ## [Unreleased]
 
+- macOS: whyslow can offer to quit Safari while the system looks for updates. The update service shows web pages too, and those were counted as Safari.
+
 ## [0.1.3] - 2026-12-26
 
 Tested with real browsers, which showed how much a stand-in can hide. Version 0.1.2 was never published.

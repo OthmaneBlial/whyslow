@@ -142,6 +142,10 @@ fn find_owners(procs: &mut [Raw]) {
         // SAFETY: it only reads, and returns an error for a pid that is gone.
         let owner = unsafe { responsible(p.pid as libc::pid_t) };
         p.owner = u32::try_from(owner).ok().filter(|o| *o != p.pid).and_then(|o| programs.get(&o).cloned());
+        // macOS doesn't tell for other users. The update service is one, and must not count as this user's Safari.
+        if p.owner.is_none() && !p.mine {
+            p.owner = Some("web pages of another user".into());
+        }
     }
 }
 
