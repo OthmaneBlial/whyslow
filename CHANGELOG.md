@@ -2,6 +2,10 @@
 
 All notable changes to whyslow. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- Linux with compressed swap: a program that hits its own memory limit no longer means "memory is full".
+
 ## [0.1.1] - 2026-12-26
 
 Fewer false alarms, and Windows catches up. New to whyslow? Start with the [website](https://othmaneblial.github.io/whyslow/).

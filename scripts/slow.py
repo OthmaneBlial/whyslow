@@ -106,7 +106,9 @@ if in_ci and linux:
     touch = "hoard = bytearray(1_200_000_000)\nwhile True:\n    for i in range(0, len(hoard), 4096): hoard[i] = 1\n"
     limits = ["-p", "MemoryMax=500M", "-p", "MemorySwapMax=2G"]
     with running(["sudo", "systemd-run", "--scope", "--quiet", *limits, *script("greedy", touch)], wait=8):
-        expect("swap-thrash")
+        # Some machines swap into compressed memory instead. Then only this one program is slow, not the computer.
+        zram = "zram" in pathlib.Path("/proc/swaps").read_text()
+        expect("memory-full" if zram else "swap-thrash", noticed=not zram)
         subprocess.call(["sudo", "pkill", "-KILL", "-f", "greedy.py"])
 
     # A disk with room for data but not for files

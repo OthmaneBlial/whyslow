@@ -25,6 +25,7 @@ const CASES: &[(&str, Os, Break)] = &[
     ("memory-full", Os::Linux, |s| s.memory.available = GB),
     ("memory-full", Os::Linux, |s| {
         s.memory.zram = true;
+        s.memory.available = 2 * GB;
         s.memory.swap_used = 7 * GB;
         s.memory.swap_in = Some(900e6);
         s.memory.stalled = Some(22.0);
@@ -151,6 +152,13 @@ fn windows_writing_out_pages_is_fine_with_memory_to_spare() {
 fn one_busy_second_is_no_single_core_limit() {
     let mut s = healthy(Os::Linux);
     add(&mut s, "gimp", "/usr/bin/gimp", 400, 99.0).cpu_time_s = 9.0;
+    assert_eq!(ids(&run(&s)), Vec::<&str>::new());
+}
+
+#[test]
+fn one_program_at_its_own_limit_does_not_fill_the_memory() {
+    let mut s = healthy(Os::Linux);
+    (s.memory.zram, s.memory.swap_used, s.memory.stalled) = (true, GB, Some(56.0));
     assert_eq!(ids(&run(&s)), Vec::<&str>::new());
 }
 

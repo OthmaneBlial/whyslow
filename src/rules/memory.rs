@@ -19,7 +19,7 @@ pub const RULES: &[Rule] = &[
         id: "memory-full",
         title: "Memory is almost full",
         meaning: "There is hardly any free memory left. The computer still copes by squeezing and reshuffling it, which costs time, and one more big app will push it over the edge.",
-        detects: "RAM use above thresholds.ram_percent (default 90%), or, on Linux with compressed swap (zram), programs waiting for memory 10% of the time. On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.",
+        detects: "RAM use above thresholds.ram_percent (default 90%), or, on Linux with compressed swap (zram), programs waiting for memory 10% of the time while at least 70% of it is in use. On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.",
         advice: "Quit an app you are not using, starting with the biggest one in the evidence.",
         roast: "There is less free memory in here than in a goldfish.",
         hides: &["memory-hog"],
@@ -150,8 +150,9 @@ fn swap_thrash(c: &Ctx) -> Option<Hit> {
 fn memory_full(c: &Ctx) -> Option<Hit> {
     let m = &c.snap.memory;
     let used = m.used_pct();
-    // Compressing memory is fast, so only the waiting counts.
-    let stalled = m.stalled.filter(|_| m.zram).unwrap_or(0.0);
+    // Compressing memory is fast, so only the waiting counts. With plenty of free memory, it is one program
+    // waiting at a limit of its own, like a container.
+    let stalled = m.stalled.filter(|_| m.zram && used >= 70.0).unwrap_or(0.0);
     let severity = match m.pressure {
         _ if stalled >= 40.0 => Critical,
         _ if stalled >= 10.0 => High,

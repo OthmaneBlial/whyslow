@@ -21,7 +21,7 @@ There is hardly any free memory left. The computer still copes by squeezing and 
 
 **What to do.** Quit an app you are not using, starting with the biggest one in the evidence.
 
-**How whyslow can tell.** RAM use above thresholds.ram_percent (default 90%), or, on Linux with compressed swap (zram), programs waiting for memory 10% of the time. On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.
+**How whyslow can tell.** RAM use above thresholds.ram_percent (default 90%), or, on Linux with compressed swap (zram), programs waiting for memory 10% of the time while at least 70% of it is in use. On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.
 
 ## An app keeps eating more memory
 
