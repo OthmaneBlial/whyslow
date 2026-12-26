@@ -275,9 +275,9 @@ fn fixes(cli: &Cli, cfg: &Config, d: &Diagnosis, source: Source, st: &Style) -> 
         while !left.is_empty() {
             let keys: Vec<String> = left.iter().map(|(n, ..)| n.to_string()).collect();
             let question = st.bold(Color::Cream, format!("Fix something? Press {}.", keys.join(", ")));
-            print!("\n{} ", st.fit(&format!("  {question} {}", st.dim("Enter leaves everything as it is."))));
-            std::io::stdout().flush()?;
-            let Some(n) = read_digit()? else { break };
+            println!();
+            let question = st.fit(&format!("  {question} {}", st.dim("Enter leaves everything as it is.")));
+            let Some(n) = read_digit(&question)? else { break };
             println!("{}", st.bold(Color::Marmalade, n.to_string()));
             if let Some(i) = left.iter().position(|(m, ..)| *m == n) {
                 let (_, id, fix) = left.remove(i);
@@ -308,10 +308,13 @@ fn apply(fix: &Fix, source: Source, st: &Style) -> Result<bool> {
 }
 
 /// One key press, without waiting for Enter. `None` for anything that is not a digit.
-fn read_digit() -> Result<Option<usize>> {
+fn read_digit(question: &str) -> Result<Option<usize>> {
     use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, read};
     use ratatui::crossterm::terminal::{disable_raw_mode, enable_raw_mode};
+    // Listen before asking, so the terminal does not print a quick answer a second time.
     enable_raw_mode()?;
+    print!("{question} ");
+    let _ = std::io::stdout().flush();
     let key = loop {
         match read() {
             Ok(Event::Key(k)) if k.kind == KeyEventKind::Press => break Ok(k.code),
