@@ -72,7 +72,7 @@ jobs:
           }
           try alpine ""
           try fedora ""
-          try debian:11-slim "apt-get -qq update; apt-get -qq install -y curl ca-certificates > /dev/null;"
+          try debian:stable-slim "apt-get -qq update; apt-get -qq install -y curl ca-certificates > /dev/null;"
           try rockylinux:8 ""
           try opensuse/leap ""
 
