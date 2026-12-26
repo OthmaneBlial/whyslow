@@ -367,6 +367,15 @@ impl<'a> App<'a> {
     }
 }
 
+/// The same from the arguments, for browsers that give every process the same name.
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", windows)), allow(dead_code))]
+pub(crate) fn is_tab(args: &[String]) -> bool {
+    // On Linux, Chrome's processes replace their arguments with one long string.
+    let has = |word: &str| args.iter().flat_map(|a| a.split(' ')).any(|w| w == word);
+    // Chrome also draws its own toolbar and menus with a renderer. The other flag is Firefox's.
+    (has("--type=renderer") && !has("--top-chrome-webui")) || has("-isForBrowser")
+}
+
 pub fn is_renderer(p: &Proc) -> bool {
     let n = p.name.to_lowercase();
     n.contains("(renderer)") || n.contains("webcontent") || n == "web content" || n.starts_with("isolated web co")
@@ -405,6 +414,17 @@ pub fn is_public_name(app: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tabs_are_recognised() {
+        let tab = |args: &str| is_tab(&[args.to_string()]);
+        assert!(tab("/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=2701 --lang=en-US"));
+        assert!(!tab("/opt/google/chrome/chrome --type=renderer --top-chrome-webui --crashpad-handler-pid=2701"));
+        assert!(!tab("/opt/google/chrome/chrome --type=gpu-process --crashpad-handler-pid=2701"));
+        assert!(is_tab(&["/usr/share/code/code".into(), "--type=renderer".into()]));
+        assert!(tab("/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:36 1 tab"));
+        assert!(!tab("/usr/lib/firefox/firefox -contentproc -parentBuildID 2026 2 rdd"));
+    }
 
     #[test]
     fn helpers_join_their_app() {

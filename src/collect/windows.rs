@@ -209,7 +209,7 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
                 ppid: p.parent().map_or(0, |p| p.as_u32()),
                 exe: p.exe().map(|e| e.display().to_string()).unwrap_or_default(),
                 script: apps::is_interpreter(&name).then(|| apps::script_name(&cmd)).flatten(),
-                renderer: cmd.iter().any(|a| a == "--type=renderer"),
+                renderer: apps::is_tab(&cmd),
                 name,
                 // The working set repeats shared pages in every helper; private bytes do not.
                 mem: p.memory().min(p.virtual_memory()),

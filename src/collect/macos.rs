@@ -176,23 +176,29 @@ fn clock(text: &str) -> Option<f64> {
     Some(days * 86_400.0 + secs)
 }
 
-/// `ps` shows "node" for every Node program. Ask for arguments only for interpreters, only to name them.
+/// `ps` shows "node" for every Node program and "plugin-container" for everything in Firefox.
+/// Only those are asked for their arguments, only to name them.
 fn name_scripts(procs: &mut [Raw]) {
-    let pids: Vec<String> = procs.iter().filter(|p| p.mine && apps::is_interpreter(&p.name)).map(|p| p.pid.to_string()).collect();
+    let pids: Vec<String> = procs
+        .iter()
+        .filter(|p| p.mine && (apps::is_interpreter(&p.name) || p.name == "plugin-container"))
+        .map(|p| p.pid.to_string())
+        .collect();
     if pids.is_empty() {
         return;
     }
     let Some(out) = run("/bin/ps", &["-ww", "-o", "pid=,args=", "-p", &pids.join(",")]) else { return };
-    let names: HashMap<u32, String> = out
+    let mut arguments: HashMap<u32, Vec<String>> = out
         .lines()
         .filter_map(|l| {
             let (pid, args) = l.trim_start().split_once(' ')?;
-            let args: Vec<String> = args.split_whitespace().map(str::to_string).collect();
-            Some((pid.parse().ok()?, apps::script_name(&args)?))
+            Some((pid.parse().ok()?, args.split_whitespace().map(str::to_string).collect()))
         })
         .collect();
     for p in procs {
-        p.script = names.get(&p.pid).cloned();
+        let Some(args) = arguments.remove(&p.pid) else { continue };
+        p.renderer = apps::is_tab(&args);
+        p.script = apps::is_interpreter(&p.name).then(|| apps::script_name(&args)).flatten();
     }
 }
 

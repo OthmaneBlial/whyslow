@@ -223,7 +223,7 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
                 ppid: p.parent().map_or(0, |p| p.as_u32()),
                 exe: p.exe().map(|e| e.display().to_string()).unwrap_or_default(),
                 script: apps::is_interpreter(&name).then(|| apps::script_name(&cmd)).flatten(),
-                renderer: is_renderer(&cmd),
+                renderer: apps::is_tab(&cmd),
                 name,
                 mem: p.memory() + kilobytes(&status, "VmSwap:"),
                 shared,
@@ -243,13 +243,6 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
             }
         })
         .collect()
-}
-
-/// Is this a browser tab or extension? Chrome's processes replace their arguments with one long string.
-fn is_renderer(cmd: &[String]) -> bool {
-    let mut words = cmd.iter().flat_map(|a| a.split(' '));
-    // Chrome also draws its own toolbar and menus this way.
-    words.clone().any(|w| w == "--type=renderer") && !words.any(|w| w == "--top-chrome-webui")
 }
 
 /// The value of a line like "VmSwap:     1234 kB", in bytes. Zero if there is none.
@@ -449,15 +442,6 @@ fn statvfs(path: &Path) -> Option<libc::statvfs> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tabs_are_recognised() {
-        let chrome = |args: &str| is_renderer(&[format!("/opt/google/chrome/chrome {args}")]);
-        assert!(chrome("--type=renderer --crashpad-handler-pid=2701 --lang=en-US"));
-        assert!(!chrome("--type=renderer --top-chrome-webui --crashpad-handler-pid=2701"));
-        assert!(!chrome("--type=gpu-process --crashpad-handler-pid=2701"));
-        assert!(is_renderer(&["/usr/share/code/code".into(), "--type=renderer".into()]));
-    }
 
     #[test]
     fn mounts_are_sorted() {

@@ -1,9 +1,9 @@
 """Lets whyslow really fix things, on a throwaway computer: python3 scripts/e2e.py target/release/whyslow
 
 Clears a cache in a temporary home folder everywhere. In CI it also quits a program that hoards
-memory and a real Chrome, and turns off a startup item. On Windows the pretend terminal needs `pip install pywinpty`.
+memory and real browsers, and turns off a startup item. On Windows the pretend terminal needs `pip install pywinpty`.
 """
-import json, os, pathlib, queue, re, subprocess, sys, tempfile, threading, time
+import http.server, json, os, pathlib, queue, re, shutil, subprocess, sys, tempfile, threading, time
 
 whyslow = os.path.abspath(sys.argv[1])
 in_ci = os.environ.get("CI") == "true"
@@ -117,24 +117,42 @@ if in_ci:
         fix("memory-hog", "app_ram_percent = 5", [(r"Quit whyslow-window.*\[y/N\]", "y\n")])
         assert dummy.wait(5) == 0, "the window was not closed the polite way"
 
-    # A real Chrome with ten heavy tabs. It has to leave in peace, or it would offer to restore them the next time.
-    tabs = 10
-    page = script.with_name("tab.html")
-    page.write_text("<title>Tab</title><script>window.hoard = new Uint8Array(3e8).fill(1)</script>")
-    chrome = {
-        "darwin": ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
-        "win32": [r"C:\Program Files\Google\Chrome\Application\chrome.exe"],
-    }.get(sys.platform, ["xvfb-run", "-a", "google-chrome"])
-    profile = tempfile.mkdtemp()
-    flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"]
-    browser = subprocess.Popen([*chrome, *flags, *[page.as_uri()] * tabs], stderr=subprocess.DEVNULL)
-    time.sleep(40)  # the first start on a fresh machine takes long
-    _, output = fix("browser-bloat", "browser_pages = 5", [(r"Quit Chrome.*\[y/N\]", "y\n")])
-    browser.wait(10)
-    counted = int(re.search(r"Chrome holds .* across (\d+) tabs", output)[1])
-    assert tabs <= counted <= tabs + 8, f"{counted} tabs instead of {tabs}"
-    preferences = json.loads(pathlib.Path(profile, "Default/Preferences").read_text())
-    assert preferences["profile"]["exit_type"] != "Crashed", "Chrome thinks it crashed"
+    # Real browsers with ten heavy tabs each. Every tab is a website of its own, or Firefox would let them share a process.
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<title>Tab</title><script>window.hoard = new Uint8Array(3e8).fill(1)</script>")
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    pages = [f"http://tab{i}.localhost:{server.server_port}/" for i in range(10)]
+    screen = [] if mac or windows else ["xvfb-run", "-a"]
+    places = {
+        "Chrome": ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe", "google-chrome"],
+        "Firefox": ["/Applications/Firefox.app/Contents/MacOS/firefox", r"C:\Program Files\Mozilla Firefox\firefox.exe", "firefox"],
+    }
+    for name, paths in places.items():
+        path = shutil.which(paths[0 if mac else 1 if windows else 2])
+        if not path:
+            print(f"There is no {name} here.")
+            continue
+        profile = tempfile.mkdtemp()
+        flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"] if name == "Chrome" else ["-no-remote", "-profile", profile]
+        browser = subprocess.Popen([*screen, path, *flags, *pages], stderr=subprocess.DEVNULL)
+        time.sleep(40)  # the first start on a fresh machine takes long
+        _, output = fix("browser-bloat", "browser_pages = 5", [(rf"Quit {name}.*\[y/N\]", "y\n")])
+        browser.wait(10)
+        counted = int(re.search(rf"{name} holds .* across (\d+) tabs", output)[1])
+        assert len(pages) <= counted <= len(pages) + 8, f"{counted} tabs instead of {len(pages)}"
+        if name == "Chrome":
+            # It has to leave in peace, or it would talk about a crash the next time.
+            preferences = json.loads(pathlib.Path(profile, "Default/Preferences").read_text())
+            assert preferences["profile"]["exit_type"] != "Crashed", "Chrome thinks it crashed"
 
     run_key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
     if windows:
