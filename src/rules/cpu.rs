@@ -49,7 +49,7 @@ pub const RULES: &[Rule] = &[
         id: "single-core-limit",
         title: "One app is waiting for one core",
         meaning: "Most of your processor is idle, but this program can only use one core at a time and that core is full. A task manager says \"12% busy\" while the app cannot go any faster.",
-        detects: "One process between 90% and 115% of a core while the whole processor is under half busy, on a machine with 4 or more cores.",
+        detects: "One process between 90% and 115% of a core, now and at least half of the time since it started, while the whole processor is under half busy. Needs 4 or more cores.",
         advice: "Nothing is broken. Check whether the app has a setting for threads or workers, or a lighter mode.",
         roast: "One core does all the work while the others watch. Like a real team.",
         hides: &[],
@@ -140,8 +140,12 @@ fn build_running(c: &Ctx) -> Option<Hit> {
     )
 }
 
+/// Percent of a core since the process started.
+fn average(p: &Proc) -> f64 {
+    p.cpu_time_s / p.age_s.max(1) as f64 * 100.0
+}
+
 fn runaway(c: &Ctx) -> Option<Hit> {
-    let average = |p: &Proc| p.cpu_time_s / p.age_s.max(1) as f64 * 100.0;
     let (app, p) = c
         .apps
         .iter()
@@ -210,9 +214,11 @@ fn single_core(c: &Ctx) -> Option<Hit> {
     let (app, p) = c
         .apps
         .iter()
-        .filter(|a| !has_own_rule(a.kind))
+        // A browser can use every core. It just happens to have one busy page.
+        .filter(|a| a.kind == Kind::Other)
         .flat_map(|a| a.procs.iter().map(move |p| (a, p)))
-        .filter(|(_, p)| (90.0..115.0).contains(&p.cpu))
+        // One busy second says little about a program that has been running for hours.
+        .filter(|(_, p)| (90.0..115.0).contains(&p.cpu) && (average(p) >= 50.0 || c.snap.window_s >= 4.0))
         .max_by(|a, b| a.1.cpu.total_cmp(&b.1.cpu))?;
     Some(
         Hit::new(Low, 65, format!("{} can only use one core, and that one is full", fmt::capital(app.name)))

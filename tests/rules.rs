@@ -62,7 +62,7 @@ const CASES: &[(&str, Os, Break)] = &[
     }),
     ("single-core-limit", Os::Linux, |s| {
         s.cpu.total = 13.0;
-        add(s, "gimp", "/usr/bin/gimp", 400, 99.0);
+        add(s, "gimp", "/usr/bin/gimp", 400, 99.0).cpu_time_s = 200.0;
     }),
     ("load-high", Os::Linux, |s| s.cpu.load = Some([31.0, 20.0, 9.0])),
     ("compositor-busy", Os::Macos, |s| {
@@ -144,6 +144,13 @@ fn healthy_machines_get_no_complaints() {
 fn windows_writing_out_pages_is_fine_with_memory_to_spare() {
     let mut s = healthy(Os::Windows);
     (s.memory.swap_in, s.memory.swap_out) = (None, Some(30e6));
+    assert_eq!(ids(&run(&s)), Vec::<&str>::new());
+}
+
+#[test]
+fn one_busy_second_is_no_single_core_limit() {
+    let mut s = healthy(Os::Linux);
+    add(&mut s, "gimp", "/usr/bin/gimp", 400, 99.0).cpu_time_s = 9.0;
     assert_eq!(ids(&run(&s)), Vec::<&str>::new());
 }
 
