@@ -275,13 +275,9 @@ fn electron_pile(c: &Ctx) -> Option<Hit> {
     let extra = apps.len().saturating_sub(5);
     let more = if extra > 0 { format!(" and {extra} more") } else { String::new() };
     Some(
-        Hit::new(
-            if tight { Medium } else { Low },
-            80,
-            format!("{} apps each run their own private browser, {} in total", apps.len(), fmt::mem(total)),
-        )
-        .proof(format!("{}{more}", list.join(", ")))
-        .fix(apps.iter().find_map(|a| c.quit(a))),
+        Hit::new(if tight { Medium } else { Low }, 80, format!("{} apps are secretly browsers, {} in total", apps.len(), fmt::mem(total)))
+            .proof(format!("{}{more}", list.join(", ")))
+            .fix(apps.iter().find_map(|a| c.quit(a))),
     )
 }
 
@@ -328,13 +324,9 @@ fn vm_overhead(c: &Ctx) -> Option<Hit> {
     uses.push(format!("{} of memory", fmt::mem(app.mem)));
     let squeezed = c.snap.cpu.total >= 80.0 || c.snap.memory.used_pct() >= 88.0;
     Some(
-        Hit::new(
-            if squeezed { High } else { Medium },
-            80,
-            format!("{} takes {} in the background", fmt::capital(app.name), fmt::list(&uses)),
-        )
-        .app(app)
-        .proof(format!("{share:.0}% of all RAM, {:.0}% of all processor power", app.cpu / c.snap.cores() as f32))
-        .fix(c.quit(app)),
+        Hit::new(if squeezed { High } else { Medium }, 80, format!("{} takes {}", fmt::capital(app.name), fmt::list(&uses)))
+            .app(app)
+            .proof(format!("{share:.0}% of all RAM, {:.0}% of all processor power", app.cpu / c.snap.cores() as f32))
+            .fix(c.quit(app)),
     )
 }

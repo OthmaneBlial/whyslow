@@ -82,13 +82,14 @@ fn disk_full(c: &Ctx) -> Option<Hit> {
     }
     let at_least = if c.snap.caches.iter().any(|k| k.partial) { "at least " } else { "" };
     let list: Vec<String> = c.snap.caches.iter().take(3).map(|k| format!("{} {}", fix::cache_label(&k.id), fmt::disk(k.bytes))).collect();
-    let mut by_hand = clean_up_by_hand(c.snap.os).steps;
-    by_hand.insert(0, "Only caches that rebuild or download themselves again are cleared. Your files are never touched.".into());
     Some(hit.proof(format!("Safe to clear: {}", list.join(", "))).fix(Fix {
         label: "Clear developer caches".into(),
         effect: format!("frees {at_least}{}", fmt::disk(total)),
         action: Action::ClearCaches { caches: c.snap.caches.clone() },
-        steps: by_hand,
+        steps: vec![
+            "Only caches that rebuild or download themselves again are cleared. Your files are never touched.".into(),
+            "You are asked about each one.".into(),
+        ],
     }))
 }
 
@@ -98,7 +99,7 @@ fn clean_up_by_hand(os: Os) -> Fix {
         Os::Windows => "Settings > System > Storage: run Cleanup recommendations.",
         Os::Linux => "Look for the big folders with Disk Usage Analyzer, or `du -xh --max-depth=2 ~ | sort -h | tail`.",
     };
-    Fix::guide("Make some room", "the disk gets its speed back", &["Empty the trash and the Downloads folder.", tool])
+    Fix::guide("Make some room", "the disk gets its speed back", &["Empty the trash and look through your Downloads folder.", tool])
 }
 
 fn disk_busy(c: &Ctx) -> Option<Hit> {

@@ -1,0 +1,43 @@
+---
+source: tests/output.rs
+expression: "report::rule_list(&Style::plain(80))"
+---
+
+  swap-thrash         Out of memory, using the disk instead
+  memory-full         Memory is almost full
+  leak-suspect        An app keeps eating more memory
+  browser-bloat       Too many browser tabs
+  electron-pile       Several apps are secretly browsers
+  code-intelligence   Your editor's helpers are heavy
+  vm-overhead         Containers or virtual machines are running
+  memory-hog          One app uses most of the memory
+  swap-parked         Sleeping apps were moved to the disk
+  thermal-throttle    Too hot to run at full speed
+  container-limits    Your container is hitting its limits
+  cpu-capped          The processor isn't allowed to go fast
+  power-saver         Power saving is on
+  low-battery         The battery is almost empty
+  disk-full           The disk is almost full
+  disk-busy           The disk can't keep up
+  spinning-disk       Your system runs from a hard drive
+  inodes-full         The disk is out of file slots
+  stuck-io            Programs are frozen, waiting for a disk
+  indexer-running     The system is indexing your files
+  antivirus-scan      A security scan is running
+  backup-running      A backup is running
+  cloud-sync          Cloud storage is syncing
+  photo-analysis      Your photos are being analysed
+  software-update     An update is being installed
+  build-running       Your computer is compiling
+  runaway-process     A program is stuck at full speed
+  cpu-hog             One app takes most of the processor
+  cpu-saturated       The processor is maxed out
+  single-core-limit   One app is waiting for one core
+  load-high           Programs are queueing up
+  compositor-busy     Drawing the screen is hard work
+  network-hog         Something is using your internet connection
+  startup-bloat       Too many things start with the computer
+  zombies             Dead processes are piling up
+  long-uptime         It hasn't been restarted in weeks
+
+  Read about one with: whyslow --explain <id>

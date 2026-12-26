@@ -1,0 +1,21 @@
+---
+source: tests/output.rs
+expression: "report::explain(rules::find(\"swap-thrash\").unwrap(), &Style::plain(80))"
+---
+
+  Out of memory, using the disk instead  swap-thrash
+
+  What it means
+  Your apps want more memory than the computer has, so it keeps moving pieces
+  of them to the disk and back. Even a fast SSD takes hundreds of times longer
+  to answer than memory, so everything stutters.
+
+  How whyslow can tell
+  Swap traffic above thresholds.swap_mb_per_s (default 5 MB/s) during the
+  measuring window, or on Linux tasks stalled on memory for 10% of the time.
+  On systems that do not report swap traffic: more than a quarter of RAM
+  swapped out while RAM is over 90% full.
+
+  What to do
+  Quit the biggest app you are not using. If this happens every day with your
+  normal apps, more RAM is the only real cure.

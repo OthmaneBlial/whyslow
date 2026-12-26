@@ -1,0 +1,52 @@
+---
+source: tests/output.rs
+expression: "report::render(&tired(), &Style::plain(80), false)"
+---
+
+  whyslow Apple M2 - 8 cores - 16 GB - macOS 26.1 Tahoe - up 23 days
+
+  ###########################---  91/100 slow
+  Your computer is held together by 47 Chrome tabs and hope.
+
+  Slow because:
+
+  1  Chrome uses 6.2 GB and you're swapping 3.1 GB         critical - 95% sure
+     Your apps want more memory than the computer has, so it keeps moving
+     pieces of them to the disk and back. Even a fast SSD takes hundreds of
+     times longer to answer than memory, so everything stutters.
+     - Swap: 3.1 GB used, 61 MB/s moving between memory and disk right now
+     - RAM: 15.3 GB of 16.0 GB in use
+     - Biggest apps: Chrome 6.2 GB, Docker 3.1 GB, code intelligence 1.3 GB
+     - Chrome has 47 tabs and extensions running
+     -> Quit Chrome: frees about 6.2 GB and 92% of a core
+
+  2  Your disk is 94% full, only 28 GB left                    high - 90% sure
+     SSDs need free space to write quickly, and the system needs room for
+     swap, updates and temporary files. A nearly full disk gets slower, and a
+     completely full one breaks things.
+     - 466 GB of 494 GB used on /
+     - Safe to clear: Xcode build files 18 GB, npm downloads 3.2 GB, Homebrew
+       downloads 2.1 GB
+     -> Clear developer caches: frees 24 GB
+
+  3  Docker takes 2.1 cores and 3.1 GB of memory               high - 80% sure
+     Docker and virtual machines run a second computer inside yours. It keeps
+     its share of memory and processor even when you are not using it.
+     - 19% of all RAM, 26% of all processor power
+     -> Quit Docker: frees about 3.1 GB and 2.1 cores
+
+  4  5 apps are secretly browsers, 3.5 GB in total           medium - 80% sure
+     Many desktop apps are web pages wrapped in their own private copy of
+     Chrome. Each copy needs its own memory, so four chat apps cost as much as
+     four browsers.
+     - VS Code 1.1 GB, Slack 940 MB, Discord 610 MB, Notion 520 MB, Spotify
+       430 MB
+     -> Quit VS Code: frees about 1.1 GB
+
+  Also worth knowing:
+  - Spotlight is indexing your files, using 46% of a core  indexer-running
+  - 19 programs start with your computer  startup-bloat
+  - It hasn't been restarted in 23 days  long-uptime
+
+  Checked 36 rules in 1.0 s. Nothing left this computer.
+  More about one: whyslow --explain swap-thrash

@@ -1,0 +1,14 @@
+---
+source: tests/output.rs
+expression: "report::render(&d, &Style::plain(80), false)"
+---
+
+  whyslow AMD Ryzen 7 7840U - 8 cores - 16 GB - Linux (Ubuntu 26.04)
+
+  ------------------------------  0/100 slow
+  Your computer is suspiciously healthy.
+
+  It isn't slow right now. If a website feels slow, blame the website. If it
+  comes and goes, keep `whyslow --watch` open and catch it in the act.
+
+  Checked 36 rules in 1.0 s. Nothing left this computer.

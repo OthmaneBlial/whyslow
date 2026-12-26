@@ -1,0 +1,18 @@
+---
+source: tests/output.rs
+expression: "history::render(&tired(), &after, &Style::plain(80))"
+---
+
+  Before  ###########################---   91/100
+          held together by 47 Chrome tabs and hope
+  After   ####--------------------------   14/100
+          fast enough that you've run out of excuses
+
+  Freed 9.3 GB of memory, 3 cores and 24 GB of disk space in 1 minute. No
+  longer running: Chrome and Docker.
+
+  Solved
+  - Out of memory, using the disk instead
+  - The disk is almost full
+  - Containers or virtual machines are running
+  - Several apps are secretly browsers

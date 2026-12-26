@@ -1,0 +1,59 @@
+---
+source: tests/output.rs
+expression: out
+---
+
+  Dry run: this is what each fix would do. Nothing is changed.
+
+  Chrome uses 6.2 GB and you're swapping 3.1 GB
+  -> Quit Chrome: frees about 6.2 GB and 92% of a core
+    - Ask Chrome to quit (pid 402, Google Chrome)
+    - Wait up to 10 seconds for it to finish
+    - If it is still there, ask you again before forcing 48 processes to stop
+    - Chrome gets a normal quit request, so it can ask you to save first.
+    - Your tabs come back with "Reopen Closed Tabs" or "Restore previous
+      session".
+
+  Your disk is 94% full, only 28 GB left
+  -> Clear developer caches: frees 24 GB
+    - Empty /Users/demo/Library/Developer/Xcode/DerivedData (Xcode build files,
+      18 GB)
+    - Empty /Users/demo/.npm/_cacache (npm downloads, 3.2 GB)
+    - Empty /Users/demo/Library/Caches/Homebrew (Homebrew downloads, 2.1 GB)
+    - Leave every other file alone
+    - Only caches that rebuild or download themselves again are cleared. Your
+      files are never touched.
+    - You are asked about each one.
+
+  Docker takes 2.1 cores and 3.1 GB of memory
+  -> Quit Docker: frees about 3.1 GB and 2.1 cores
+    - Ask Docker to quit (pid 451, com.docker.virtualization)
+    - Wait up to 10 seconds for it to finish
+    - If it is still there, ask you again before forcing 2 processes to stop
+    - Docker gets a normal quit request, so it can ask you to save first.
+    - Running containers or virtual machines stop too.
+
+  5 apps are secretly browsers, 3.5 GB in total
+  -> Quit VS Code: frees about 1.1 GB
+    - Ask VS Code to quit (pid 457, Visual Studio Code)
+    - Wait up to 10 seconds for it to finish
+    - If it is still there, ask you again before forcing 6 processes to stop
+    - VS Code gets a normal quit request, so it can ask you to save first.
+
+  Spotlight is indexing your files, using 46% of a core
+  -> Let it finish, and give it less to read: search still works, with less background noise
+    - Nothing. This one is up to you:
+    - Leave the computer plugged in for an hour.
+    - System Settings > Spotlight > Search Privacy: add folders with lots of
+      small files.
+
+  19 programs start with your computer
+  -> Choose startup items to turn off: faster logins
+    - Show 12 startup items you own and let you pick
+    - Turn off only the ones you pick, and print how to turn them back on
+    - System Settings > General > Login Items & Extensions lists the rest.
+
+  It hasn't been restarted in 23 days
+  -> Restart the computer: a clean start
+    - Nothing. This one is up to you:
+    - Save your work and restart when it suits you.

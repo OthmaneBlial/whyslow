@@ -1,0 +1,10 @@
+---
+source: tests/output.rs
+expression: "share::text(&d, false)"
+---
+My computer is held together by 47 Chrome tabs and hope. Slowness: 91/100.
+1. Chrome uses 6.2 GB and you're swapping 3.1 GB
+2. Your disk is 94% full, only 28 GB left
+3. Docker takes 2.1 cores and 3.1 GB of memory
+(8 cores, 16 GB of memory, macOS, up 23 days)
+Find out why yours is slow: https://github.com/OthmaneBlial/whyslow
