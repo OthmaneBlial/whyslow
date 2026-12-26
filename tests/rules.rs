@@ -207,8 +207,9 @@ fn system_processes_are_never_offered_for_quitting() {
 }
 
 #[test]
-fn terminals_and_shells_are_never_offered_for_quitting() {
-    for name in ["Terminal", "WindowsTerminal.exe", "tmux: server", "zsh"] {
+fn terminals_and_sessions_are_never_offered_for_quitting() {
+    // The last one is how Linux cuts off "gnome-session-binary".
+    for name in ["Terminal", "WindowsTerminal.exe", "tmux: server", "zsh", "i3", "gnome-session-b"] {
         let mut s = healthy(Os::Macos);
         s.memory.available = GB / 2;
         s.memory.pressure = Some(Pressure::Critical);

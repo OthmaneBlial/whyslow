@@ -10,7 +10,7 @@ homepage = "https://othmaneblial.github.io/whyslow/"
 readme = "README.md"
 keywords = ["performance", "cli", "system-monitor", "terminal", "diagnostics"]
 categories = ["command-line-utilities"]
-include = ["src/**", "assets/**", "tests/**", "benches/**", "README.md", "LICENSE", "CHANGELOG.md"]
+include = ["/src/**", "/assets/**", "/tests/**", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [dependencies]
 anyhow = "1"

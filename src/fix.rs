@@ -101,6 +101,38 @@ const PROTECTED: &[&str] = &[
     "gnome-session-binary",
     "gnome-session-service",
     "ksmserver",
+    "cinnamon-session",
+    "mate-session",
+    "marco",
+    "xfce4-session",
+    "xfwm4",
+    "xfce4-panel",
+    "lxqt-session",
+    "startplasma-wayland",
+    "startplasma-x11",
+    "plasma_session",
+    "kded5",
+    "kded6",
+    "cosmic-session",
+    "cosmic-comp",
+    "i3",
+    "bspwm",
+    "openbox",
+    "fluxbox",
+    "awesome",
+    "qtile",
+    "xmonad",
+    "labwc",
+    "niri",
+    "river",
+    "weston",
+    "seatd",
+    "gnome-keyring-daemon",
+    "xdg-desktop-portal",
+    "ibus-daemon",
+    "fcitx5",
+    "ssh-agent",
+    "gpg-agent",
     "sshd",
     "system",
     "registry",
@@ -166,7 +198,7 @@ pub fn is_protected(app: &App, host_apps: &[String]) -> bool {
         let e = &p.exe;
         (e.starts_with("/System/") && !e.starts_with("/System/Applications/") && !e.contains("com.apple.WebKit"))
             || ["/usr/libexec/", "/usr/sbin/", "/sbin/"].iter().any(|d| e.starts_with(d))
-            || e.to_lowercase().contains(r"\windows\system32")
+            || e.to_lowercase().contains(r":\windows\")
     };
     !app.mine
         || matches!(app.kind, Kind::Compositor | Kind::Indexer | Kind::Antivirus | Kind::Updater | Kind::Photos)
