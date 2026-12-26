@@ -167,8 +167,9 @@ fn stuck(c: &Ctx) -> Option<Hit> {
     let stuck: Vec<&Proc> = c.snap.processes.iter().filter(|p| p.state == State::Blocked).collect();
     let names: Vec<String> = stuck.iter().take(4).map(|p| p.name.clone()).collect();
     if let Some(d) = c.snap.disks.iter().find(|d| d.silent) {
-        let steps =
-            ["Check the network, the VPN, and the computer that shares it.", &format!("Or let go of it: sudo umount -l '{}'", d.mount)];
+        // People paste this into a shell, and other users can choose the path.
+        let path = d.mount.replace('\'', r"'\''");
+        let steps = ["Check the network, the VPN, and the computer that shares it.", &format!("Or let go of it: sudo umount -l '{path}'")];
         return Some(
             Hit::new(High, 90, format!("The drive at {} doesn't answer", d.mount))
                 .proof(format!("Type {}, no answer in {:.0} s to a question that takes milliseconds", d.fs, c.snap.window_s.max(1.0)))
