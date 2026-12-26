@@ -7,6 +7,9 @@ import codecs, fcntl, itertools, json, os, pathlib, pty, re, select, struct, sys
 OUT = pathlib.Path(__file__).parent / "captures"
 
 
+QUESTION = "\x1b]11;?\x07\x1b[c"
+
+
 def record(command, cols, steps=(), rows=100, seconds=30):
     """Runs a command in a terminal of its own. Each step waits for a text (or a number of seconds), then presses a key."""
     pid, fd = pty.fork()
@@ -29,6 +32,9 @@ def record(command, cols, steps=(), rows=100, seconds=30):
             if not data:
                 break
             output += decode(data)
+            if QUESTION in output:  # which background colour? Dark, like in the video.
+                output = output.replace(QUESTION, "")
+                os.write(fd, b"\x1b]11;rgb:0c0c/1a1a/1b1b\x07\x1b[?1c")
         if steps and (steps[0][0] in output[seen:] if isinstance(steps[0][0], str) else time.time() - start > steps[0][0]):
             seen = len(output)
             os.write(fd, steps.pop(0)[1].encode())
@@ -68,7 +74,7 @@ def screen(output, cols, rows):
             style = ("1;" if style.startswith("1;") else "") + code
     lines = []
     for row in cells:
-        parts = [(s, "".join(c for _, c in run)) for s, run in itertools.groupby(row, key=lambda cell: cell[0])]
+        parts = [("1;39" if s == "1;" else s, "".join(c for _, c in run)) for s, run in itertools.groupby(row, key=lambda cell: cell[0])]
         lines.append("".join(f"\x1b[{s}m{t}\x1b[0m" if s else t for s, t in parts).rstrip())
     return "\n".join(lines) + "\n"
 

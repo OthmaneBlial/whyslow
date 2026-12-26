@@ -92,6 +92,7 @@ pub fn tired() -> Snapshot {
         swap_used: 3 * GB + 100 * MB,
         swap_in: Some(38e6),
         swap_out: Some(23e6),
+        zram: false,
         compressed: Some(3 * GB + 400 * MB),
         pressure: Some(Pressure::Warn),
         stalled: None,

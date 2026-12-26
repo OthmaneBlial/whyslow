@@ -13,8 +13,9 @@ expression: "report::explain(rules::find(\"swap-thrash\").unwrap(), &Style::plai
   How whyslow can tell
   Swap traffic above thresholds.swap_mb_per_s (default 5 MB/s) during the
   measuring window, or on Linux tasks stalled on memory for 10% of the time.
-  On systems that do not report swap traffic: more than a quarter of RAM
-  swapped out while RAM is over 90% full.
+  Compressed swap in memory (zram) does not count. On systems that do not
+  report swap traffic: more than a quarter of RAM swapped out while RAM is
+  over 90% full.
 
   What to do
   Quit the biggest app you are not using. If this happens every day with your

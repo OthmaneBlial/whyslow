@@ -19,6 +19,12 @@ const CASES: &[(&str, Os, Break)] = &[
         add_app(s, "Google Chrome", 6000, 12, 10.0);
     }),
     ("memory-full", Os::Linux, |s| s.memory.available = GB),
+    ("memory-full", Os::Linux, |s| {
+        s.memory.zram = true;
+        s.memory.swap_used = 7 * GB;
+        s.memory.swap_in = Some(900e6);
+        s.memory.stalled = Some(22.0);
+    }),
     ("memory-hog", Os::Linux, |s| {
         add(s, "blender", "/opt/blender/blender", 7000, 5.0);
     }),

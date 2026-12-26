@@ -78,7 +78,7 @@ fn not_slow(d: &Diagnosis) -> &'static str {
     }
 }
 
-fn machine(s: &Snapshot, st: &Style) -> String {
+pub fn machine(s: &Snapshot, st: &Style) -> String {
     let mut parts = vec![];
     if !s.cpu_brand.is_empty() {
         parts.push(s.cpu_brand.clone());

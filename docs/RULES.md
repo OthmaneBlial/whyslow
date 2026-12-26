@@ -11,7 +11,7 @@ Your apps want more memory than the computer has, so it keeps moving pieces of t
 
 **What to do.** Quit the biggest app you are not using. If this happens every day with your normal apps, more RAM is the only real cure.
 
-**How whyslow can tell.** Swap traffic above thresholds.swap_mb_per_s (default 5 MB/s) during the measuring window, or on Linux tasks stalled on memory for 10% of the time. On systems that do not report swap traffic: more than a quarter of RAM swapped out while RAM is over 90% full.
+**How whyslow can tell.** Swap traffic above thresholds.swap_mb_per_s (default 5 MB/s) during the measuring window, or on Linux tasks stalled on memory for 10% of the time. Compressed swap in memory (zram) does not count. On systems that do not report swap traffic: more than a quarter of RAM swapped out while RAM is over 90% full.
 
 ## Memory is almost full
 
@@ -21,7 +21,7 @@ There is hardly any free memory left. The computer still copes by squeezing and 
 
 **What to do.** Quit an app you are not using, starting with the biggest one in the evidence.
 
-**How whyslow can tell.** RAM use above thresholds.ram_percent (default 90%). On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.
+**How whyslow can tell.** RAM use above thresholds.ram_percent (default 90%), or, on Linux with compressed swap (zram), programs waiting for memory 10% of the time. On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.
 
 ## An app keeps eating more memory
 

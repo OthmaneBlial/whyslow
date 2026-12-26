@@ -103,6 +103,8 @@ pub struct Memory {
     /// Bytes per second read back from swap.
     pub swap_in: Option<f64>,
     pub swap_out: Option<f64>,
+    /// Swap is a compressed corner of RAM and never touches a disk (Linux with zram).
+    pub zram: bool,
     /// RAM spent holding compressed pages (macOS).
     pub compressed: Option<u64>,
     pub pressure: Option<Pressure>,

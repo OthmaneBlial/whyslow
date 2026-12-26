@@ -3,7 +3,14 @@
 use crate::snapshot::*;
 use crate::style::{Color, Style, wrap};
 use crate::{config, history};
+use std::path::Path;
 use std::time::Duration;
+
+/// People paste this into bug reports, so their user name stays out of it.
+fn tidy(path: &Path) -> String {
+    let home = crate::collect::home_dir().and_then(|h| Some(Path::new("~").join(path.strip_prefix(h).ok()?)));
+    home.unwrap_or(path.to_path_buf()).display().to_string()
+}
 
 pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
     let mut healthy = true;
@@ -19,6 +26,7 @@ pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
             println!("  {}  {what:<16}{}", st.bold(color, mark), st.dim(l));
         }
     };
+    line(Some(true), "System", crate::report::machine(snap, st));
     let own = snap.processes.iter().filter(|p| p.mine).count();
     line(Some(!snap.processes.is_empty()), "Processes", format!("{} visible, {own} of them yours", snap.processes.len()));
     line(Some(snap.memory.total > 0), "Memory", format!("{} total", crate::fmt::mem(snap.memory.total)));
@@ -39,7 +47,7 @@ pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
     match config::load() {
         Ok(_) => {
             let path = config::path().filter(|p| p.exists());
-            let detail = path.map_or("none, using the defaults (`whyslow config` prints a template)".into(), |p| p.display().to_string());
+            let detail = path.map_or("none, using the defaults (`whyslow config` prints a template)".into(), |p| tidy(&p));
             line(Some(true), "Config file", detail);
         }
         Err(e) => {
@@ -48,7 +56,7 @@ pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
         }
     }
     let saved = history::path().filter(|p| p.exists());
-    line(measured(saved.is_some()), "Last run", saved.map_or("none saved yet".into(), |p| p.display().to_string()));
+    line(measured(saved.is_some()), "Last run", saved.map_or("none saved yet".into(), |p| tidy(&p)));
     let fast = took < Duration::from_secs(3);
     healthy &= fast && !snap.processes.is_empty() && snap.memory.total > 0;
     line(Some(fast), "Speed", format!("full diagnosis in {:.2} s (the goal is under 3 s)", took.as_secs_f64()));

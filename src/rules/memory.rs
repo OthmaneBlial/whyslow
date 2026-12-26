@@ -9,7 +9,7 @@ pub const RULES: &[Rule] = &[
         id: "swap-thrash",
         title: "Out of memory, using the disk instead",
         meaning: "Your apps want more memory than the computer has, so it keeps moving pieces of them to the disk and back. Even a fast SSD takes hundreds of times longer to answer than memory, so everything stutters.",
-        detects: "Swap traffic above thresholds.swap_mb_per_s (default 5 MB/s) during the measuring window, or on Linux tasks stalled on memory for 10% of the time. On systems that do not report swap traffic: more than a quarter of RAM swapped out while RAM is over 90% full.",
+        detects: "Swap traffic above thresholds.swap_mb_per_s (default 5 MB/s) during the measuring window, or on Linux tasks stalled on memory for 10% of the time. Compressed swap in memory (zram) does not count. On systems that do not report swap traffic: more than a quarter of RAM swapped out while RAM is over 90% full.",
         advice: "Quit the biggest app you are not using. If this happens every day with your normal apps, more RAM is the only real cure.",
         roast: "Your memory is so full it's sleeping on the disk's couch.",
         hides: &["memory-full", "memory-hog", "swap-parked", "browser-bloat"],
@@ -19,7 +19,7 @@ pub const RULES: &[Rule] = &[
         id: "memory-full",
         title: "Memory is almost full",
         meaning: "There is hardly any free memory left. The computer still copes by squeezing and reshuffling it, which costs time, and one more big app will push it over the edge.",
-        detects: "RAM use above thresholds.ram_percent (default 90%). On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.",
+        detects: "RAM use above thresholds.ram_percent (default 90%), or, on Linux with compressed swap (zram), programs waiting for memory 10% of the time. On macOS, which fills RAM on purpose, only the system's own memory pressure warning counts.",
         advice: "Quit an app you are not using, starting with the biggest one in the evidence.",
         roast: "There is less free memory in here than in a goldfish.",
         hides: &["memory-hog"],
@@ -99,6 +99,9 @@ pub const RULES: &[Rule] = &[
 
 fn swap_thrash(c: &Ctx) -> Option<Hit> {
     let m = &c.snap.memory;
+    if m.zram {
+        return None; // No disk involved. The memory-full rule covers it.
+    }
     let (rate, stalled) = (m.swap_rate(), m.stalled.unwrap_or(0.0));
     let limit = c.cfg.thresholds.swap_mb_per_s * 1e6;
     let measured = rate >= limit || (stalled >= 10.0 && m.swap_used > 0);
@@ -145,7 +148,11 @@ fn swap_thrash(c: &Ctx) -> Option<Hit> {
 fn memory_full(c: &Ctx) -> Option<Hit> {
     let m = &c.snap.memory;
     let used = m.used_pct();
+    // Compressing memory is fast, so only the waiting counts.
+    let stalled = m.stalled.filter(|_| m.zram).unwrap_or(0.0);
     let severity = match m.pressure {
+        _ if stalled >= 40.0 => Critical,
+        _ if stalled >= 10.0 => High,
         Some(Pressure::Critical) => High,
         Some(Pressure::Warn) => Medium,
         Some(Pressure::Normal) => return None,
@@ -157,6 +164,8 @@ fn memory_full(c: &Ctx) -> Option<Hit> {
     Some(
         Hit::new(severity, 85, format!("Memory is {used:.0}% full, only {free} left"))
             .proof(format!("RAM: {} of {} in use", fmt::mem(m.used()), fmt::mem(m.total)))
+            .proof_if((m.zram && m.swap_used > GB).then(|| format!("{} more is compressed to make things fit", fmt::mem(m.swap_used))))
+            .proof_if((stalled >= 1.0).then(|| format!("Programs spent {stalled:.0}% of the time waiting for memory")))
             .proof_if(m.compressed.filter(|b| *b > GB).map(|b| format!("{} of that is compressed to make things fit", fmt::mem(b))))
             .proof_if(
                 m.pressure
@@ -190,7 +199,7 @@ fn memory_hog(c: &Ctx) -> Option<Hit> {
 
 fn swap_parked(c: &Ctx) -> Option<Hit> {
     let m = &c.snap.memory;
-    if m.total == 0 || m.swap_used * 5 < m.total * 2 {
+    if m.total == 0 || m.zram || m.swap_used * 5 < m.total * 2 {
         return None;
     }
     Some(

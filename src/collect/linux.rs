@@ -25,6 +25,7 @@ pub(crate) fn facts() -> Facts {
         power: power(),
         clock_cap: clock_cap(),
         container: container(),
+        zram: read("/proc/swaps").is_some_and(|s| only_zram(&s)),
         startup: startup(),
         gaps,
         ..Default::default()
@@ -210,6 +211,12 @@ fn parse_diskstat(line: &str) -> Option<(String, [u64; 3])> {
     Some((f.get(2)?.to_string(), [n(12)?, n(5)? * 512, n(9)? * 512]))
 }
 
+/// /proc/swaps: a header, then device, type, size, used and priority. Idle swap files don't count.
+fn only_zram(swaps: &str) -> bool {
+    let mut used = swaps.lines().skip(1).filter(|l| l.split_whitespace().nth(3).is_some_and(|used| used != "0")).peekable();
+    used.peek().is_some() && used.all(|l| l.starts_with("/dev/zram"))
+}
+
 /// First line of /proc/stat: user nice system idle iowait irq softirq steal...
 fn parse_iowait(stat: &str) -> Option<(u64, u64)> {
     let ticks: Vec<u64> = stat.lines().next()?.split_whitespace().skip(1).take(8).filter_map(|t| t.parse().ok()).collect();
@@ -288,6 +295,14 @@ mod tests {
         assert_eq!(parse_diskstat(line), Some(("nvme0n1p2".into(), [440, 1_024_000, 512_000])));
         assert_eq!(parse_iowait("cpu  10 0 10 60 20 0 0 0 0 0\ncpu0 1 1 1"), Some((20, 100)));
         assert_eq!(parse_stall("some avg10=1.00 avg60=0.10 avg300=0.00 total=4242\nfull avg10=0 total=1"), Some(4242));
+    }
+
+    #[test]
+    fn tells_compressed_swap_from_swap_on_disk() {
+        let swaps = |rows: &str| format!("Filename\tType\tSize\tUsed\tPriority\n{rows}");
+        assert!(only_zram(&swaps("/dev/zram0 partition 8388604 2048 100\n/swapfile file 4194300 0 -2\n")));
+        assert!(!only_zram(&swaps("/dev/zram0 partition 8388604 2048 100\n/swapfile file 4194300 512 -2\n")));
+        assert!(!only_zram(&swaps("/dev/zram0 partition 8388604 0 100\n")));
     }
 
     #[test]

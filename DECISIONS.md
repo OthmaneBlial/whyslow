@@ -76,3 +76,8 @@ Short log of choices made while building whyslow, newest at the bottom of each s
 - **D35. No build step for the website.** `docs/` is plain HTML, CSS and JavaScript that works when opened from disk, and generated parts are committed. CSS stays unminified: Lighthouse would save 3 KB, readers of the source would lose more.
 - **D36. `COLUMNS` is honoured.** Long lines wrap to the terminal width, and `COLUMNS` overrides it. Tests need it on Windows, where a pipe still reports the width of the console behind it.
 - **D37. Linux disks are looked up by device number.** `/dev/root` on cloud machines is a name that no kernel statistics use. `/sys/dev/block/<major>:<minor>` always leads to the real disk.
+
+## Found in review
+
+- **D38. whyslow asks the terminal for its background colour** (OSC 11) and uses darker colours on light ones. The first version printed cream text on white, which nobody can read. Text in the main colour now uses whatever colour the reader's terminal uses. A terminal that doesn't answer gets the 16 basic colours, which follow its theme.
+- **D39. Compressed swap (zram) isn't swapping to disk.** Fedora and others use it by default, and heavy traffic there is normal. On such systems only the time programs spend waiting for memory counts.

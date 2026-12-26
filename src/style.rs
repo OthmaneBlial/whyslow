@@ -33,15 +33,26 @@ impl Color {
         let (r, g, b) = self.rgb();
         format!("#{r:02X}{g:02X}{b:02X}")
     }
-    /// Closest entries of the 256-colour and 16-colour palettes.
-    fn fallback(self) -> (u8, u8) {
+    /// Darker versions that can be read on a white terminal.
+    fn on_light(self) -> (u8, u8, u8) {
         match self {
-            Color::Cream => (255, 39),
-            Color::Marmalade => (209, 33),
-            Color::Tomato => (203, 31),
-            Color::Honey => (221, 33),
-            Color::Mint => (79, 32),
-            Color::Fog => (109, 90),
+            Color::Cream => (0x0C, 0x1A, 0x1B),
+            Color::Marmalade => (0xB0, 0x48, 0x00),
+            Color::Tomato => (0xC2, 0x24, 0x1A),
+            Color::Honey => (0x8A, 0x60, 0x00),
+            Color::Mint => (0x00, 0x73, 0x4C),
+            Color::Fog => (0x5A, 0x6E, 0x6C),
+        }
+    }
+    /// Closest entries of the 256-colour palette (on dark, on light) and of the 16-colour palette.
+    fn fallback(self) -> (u8, u8, u8) {
+        match self {
+            Color::Cream => (255, 234, 7),
+            Color::Marmalade => (209, 130, 3),
+            Color::Tomato => (203, 160, 1),
+            Color::Honey => (221, 94, 3),
+            Color::Mint => (79, 29, 2),
+            Color::Fog => (109, 242, 8),
         }
     }
 }
@@ -57,6 +68,8 @@ enum Depth {
 #[derive(Debug, Clone, Copy)]
 pub struct Style {
     depth: Depth,
+    /// Dark text on a light background.
+    light: bool,
     /// Only characters every terminal and screen reader can handle.
     pub ascii: bool,
     pub width: usize,
@@ -72,7 +85,7 @@ pub enum When {
 impl Style {
     /// `--plain`: no colour, no box characters.
     pub fn plain(width: usize) -> Style {
-        Style { depth: Depth::None, ascii: true, width }
+        Style { depth: Depth::None, light: false, ascii: true, width }
     }
 
     pub fn detect(plain: bool, when: When) -> Style {
@@ -89,13 +102,18 @@ impl Style {
             When::Auto => std::io::stdout().is_terminal() && !set("NO_COLOR") && term != "dumb" && ansi_works(),
         };
         let truecolor = std::env::var("COLORTERM").is_ok_and(|v| v == "truecolor" || v == "24bit") || set("WT_SESSION");
+        // Unless told otherwise: a pipe, or Windows, where terminals start out dark.
+        let ask = color && cfg!(unix) && std::io::stdout().is_terminal();
+        let light = if ask { light_background() } else { Some(false) };
         let depth = match () {
             _ if !color => Depth::None,
+            // These colours follow the theme of the terminal, whatever it is.
+            _ if light.is_none() => Depth::Basic,
             _ if truecolor || when == When::Always => Depth::True,
             _ if term.contains("256") || cfg!(windows) => Depth::Indexed,
             _ => Depth::Basic,
         };
-        Style { depth, ascii: term == "linux" || term == "dumb", width }
+        Style { depth, light: light == Some(true), ascii: term == "linux" || term == "dumb", width }
     }
 
     pub fn paint(&self, color: Color, text: impl AsRef<str>) -> String {
@@ -110,21 +128,26 @@ impl Style {
 
     /// The same colour for the `--watch` screen.
     pub fn tui(&self, color: Color) -> ratatui::style::Color {
-        let (r, g, b) = color.rgb();
+        use ratatui::style::Color::*;
+        let (r, g, b) = if self.light { color.on_light() } else { color.rgb() };
+        let (on_dark, on_light, basic) = color.fallback();
         match self.depth {
-            Depth::True => ratatui::style::Color::Rgb(r, g, b),
-            Depth::None => ratatui::style::Color::Reset,
-            _ => ratatui::style::Color::Indexed(color.fallback().0),
+            // Plain text looks best in the colour the reader chose for it.
+            _ if color == Color::Cream => Reset,
+            Depth::None => Reset,
+            Depth::True => Rgb(r, g, b),
+            Depth::Indexed => Indexed(if self.light { on_light } else { on_dark }),
+            Depth::Basic => Indexed(basic),
         }
     }
 
     fn code(&self, color: Color) -> String {
-        let (r, g, b) = color.rgb();
-        let (indexed, basic) = color.fallback();
-        match self.depth {
-            Depth::True => format!("38;2;{r};{g};{b}"),
-            Depth::Indexed => format!("38;5;{indexed}"),
-            _ => basic.to_string(),
+        match self.tui(color) {
+            ratatui::style::Color::Rgb(r, g, b) => format!("38;2;{r};{g};{b}"),
+            ratatui::style::Color::Indexed(n @ 0..=7) => (30 + n).to_string(),
+            ratatui::style::Color::Indexed(n @ 8..=15) => (82 + n).to_string(),
+            ratatui::style::Color::Indexed(n) => format!("38;5;{n}"),
+            _ => "39".into(),
         }
     }
     fn wrap_code(&self, code: &str, text: &str) -> String {
@@ -188,6 +211,58 @@ fn ansi_works() -> bool {
     true
 }
 
+/// Asks the terminal for its background colour. `None` if it doesn't say.
+#[cfg(unix)]
+fn light_background() -> Option<bool> {
+    use std::io::{Read, Write};
+    use std::os::fd::AsRawFd;
+    let mut tty = std::fs::File::options().read(true).write(true).open("/dev/tty").ok()?;
+    let fd = tty.as_raw_fd();
+    // SAFETY: plain calls on a descriptor that `tty` keeps open. `termios` is only used after tcgetattr filled it.
+    let old = unsafe {
+        let mut old: libc::termios = std::mem::zeroed();
+        // A background job would be stopped for changing the terminal.
+        if libc::tcgetpgrp(fd) != libc::getpgrp() || libc::tcgetattr(fd, &mut old) != 0 {
+            return None;
+        }
+        old
+    };
+    let mut raw = old;
+    raw.c_lflag &= !(libc::ICANON | libc::ECHO);
+    raw.c_cc[libc::VMIN] = 0;
+    raw.c_cc[libc::VTIME] = 5; // give up after half a second of silence
+    unsafe { libc::tcsetattr(fd, libc::TCSANOW, &raw) };
+    let mut answer = vec![];
+    // Every terminal answers the second question, so there is no waiting for those that ignore the first.
+    if tty.write_all(b"\x1b]11;?\x07\x1b[c").is_ok() {
+        let mut buffer = [0; 64];
+        while let Ok(n @ 1..) = tty.read(&mut buffer) {
+            answer.extend_from_slice(&buffer[..n]);
+            if answer.ends_with(b"c") && answer.windows(3).any(|w| w == b"\x1b[?") {
+                break;
+            }
+        }
+    }
+    unsafe { libc::tcsetattr(fd, libc::TCSANOW, &old) };
+    is_light(&String::from_utf8_lossy(&answer))
+}
+#[cfg(not(unix))]
+fn light_background() -> Option<bool> {
+    Some(false)
+}
+
+/// Reads "...]11;rgb:ffff/ffff/ffff...", with one to four digits per colour.
+fn is_light(answer: &str) -> Option<bool> {
+    let colors = answer.split_once("]11;")?.1.split_once(':')?.1;
+    let mut parts = colors.split('/').map(|p| {
+        let digits: String = p.chars().take_while(char::is_ascii_hexdigit).take(4).collect();
+        let most = 16f64.powi(digits.len() as i32) - 1.0;
+        Some(u32::from_str_radix(&digits, 16).ok()? as f64 / most)
+    });
+    let (r, g, b) = (parts.next()??, parts.next()??, parts.next()??);
+    Some(0.299 * r + 0.587 * g + 0.114 * b > 0.5)
+}
+
 /// Breaks text into lines of at most `width` characters, at spaces.
 pub fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines: Vec<String> = vec![];
@@ -210,6 +285,15 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminals_say_how_bright_they_are() {
+        assert_eq!(is_light("\x1b]11;rgb:ffff/ffff/ffff\x07\x1b[?1;2c"), Some(true));
+        assert_eq!(is_light("\x1b]11;rgb:1e/1e/2e\x1b\\\x1b[?62;c"), Some(false));
+        assert_eq!(is_light("\x1b]11;rgba:fdfd/f6f6/e3e3/ffff\x07"), Some(true));
+        assert_eq!(is_light("\x1b[?6c"), None);
+        assert_eq!(is_light("\x1b]11;rgb:\x07"), None);
+    }
 
     #[test]
     fn wraps_and_draws() {
