@@ -55,6 +55,8 @@ def talk(arguments, answers, env):
             if time.time() < deadline:
                 continue
             stop()
+            if mac and in_ci:
+                subprocess.call(["screencapture", "-x", "failure.png"])
             raise SystemExit(f"{output}\nwhyslow {arguments} did not end")
         if piece is None:
             break
@@ -128,7 +130,8 @@ if in_ci:
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
-            self.wfile.write(b"<title>Tab</title><script>window.hoard = new Uint8Array(3e8).fill(1)</script>")
+            megabytes = 150 if mac else 300  # GitHub's Macs are small
+            self.wfile.write(f"<title>Tab</title><script>window.hoard = new Uint8Array({megabytes}e6).fill(1)</script>".encode())
 
         def log_message(self, *_):
             pass

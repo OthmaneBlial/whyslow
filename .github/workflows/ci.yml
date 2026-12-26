@@ -70,9 +70,11 @@ jobs:
       - name: Benchmark
         run: python scripts/benchmark.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: snapshot-${{ matrix.os }}
           path: |
+            failure.png
             snapshot-*.json
             report.json
             card.png

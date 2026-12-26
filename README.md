@@ -142,7 +142,7 @@ If you like watching processes, keep btop. It's lovely. Run whyslow when you wan
 
 **Does it use a language model?** No. The diagnosis comes from plain rules with fixed thresholds that you can read, test and change. `--ai` is an optional second opinion from a model you run or pay for yourself. The code itself was written with Claude Code, which you can see in the commit history, and [DECISIONS.md](DECISIONS.md) says why things are the way they are.
 
-**How do I know it's right?** Every cause shows its evidence, so you can check it yourself. And with every change, GitHub's Linux, macOS and Windows machines are [made slow on purpose](scripts/slow.py): programs that leak memory, hog every core or flood the disk, a Linux system pushed into swap, a container at its limit. whyslow has to say why each time.
+**How do I know it's right?** Every cause shows its evidence, so you can check it yourself. And with every change, GitHub's Linux, macOS and Windows machines are [made slow on purpose](scripts/slow.py): programs that leak memory, hog every core or flood the disk, a real Chrome and Firefox with ten heavy tabs, a network drive that stops answering. whyslow has to say why each time.
 
 **How fast is it?** It watches your computer for one second and uses less than half a second of processor time, including the system tools it asks. Details are in [BENCHMARKS.md](docs/BENCHMARKS.md).
 
