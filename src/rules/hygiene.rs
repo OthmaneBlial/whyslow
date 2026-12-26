@@ -74,7 +74,7 @@ fn network(c: &Ctx) -> Option<Hit> {
         .proof(format!("Download {}, upload {}", fmt::rate(n.rx), fmt::rate(n.tx)))
         .proof("Slows down the internet, not the computer");
     Some(match app {
-        Some(a) => hit.app(a).fix(c.quit(a).map(|f| Fix { effect: format!("stops the {verb}"), ..f })),
+        Some(a) => hit.app(a).fix(c.quit(a).map(|f| Fix { effect: format!("stops the {}", verb.trim_end_matches("ing")), ..f })),
         None => hit,
     })
 }

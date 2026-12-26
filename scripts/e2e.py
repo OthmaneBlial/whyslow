@@ -1,7 +1,7 @@
 """Lets whyslow really fix things, on a throwaway computer: python3 scripts/e2e.py target/release/whyslow
 
 Clears a cache in a temporary home folder everywhere. In CI it also quits a program that hoards
-memory and turns off a startup item. On Windows the pretend terminal needs `pip install pywinpty`.
+memory and a real Chrome, and turns off a startup item. On Windows the pretend terminal needs `pip install pywinpty`.
 """
 import json, os, pathlib, queue, re, subprocess, sys, tempfile, threading, time
 
@@ -116,6 +116,25 @@ if in_ci:
         time.sleep(4)
         fix("memory-hog", "app_ram_percent = 5", [(r"Quit whyslow-window.*\[y/N\]", "y\n")])
         assert dummy.wait(5) == 0, "the window was not closed the polite way"
+
+    # A real Chrome with ten heavy tabs. It has to leave in peace, or it would offer to restore them the next time.
+    tabs = 10
+    page = script.with_name("tab.html")
+    page.write_text("<title>Tab</title><script>window.hoard = new Uint8Array(3e8).fill(1)</script>")
+    chrome = {
+        "darwin": ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
+        "win32": [r"C:\Program Files\Google\Chrome\Application\chrome.exe"],
+    }.get(sys.platform, ["xvfb-run", "-a", "google-chrome"])
+    profile = tempfile.mkdtemp()
+    flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"]
+    browser = subprocess.Popen([*chrome, *flags, *[page.as_uri()] * tabs], stderr=subprocess.DEVNULL)
+    time.sleep(15)
+    _, output = fix("browser-bloat", "browser_pages = 5", [(r"Quit Chrome.*\[y/N\]", "y\n")])
+    browser.wait(10)
+    counted = int(re.search(r"Chrome holds .* across (\d+) tabs", output)[1])
+    assert tabs <= counted <= tabs + 3, f"{counted} tabs instead of {tabs}"
+    preferences = json.loads(pathlib.Path(profile, "Default/Preferences").read_text())
+    assert preferences["profile"]["exit_type"] == "Normal", preferences["profile"]["exit_type"]
 
     run_key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
     if windows:
