@@ -142,7 +142,7 @@ If you like watching processes, keep btop. It's lovely. Run whyslow when you wan
 
 **Does it use a language model?** No. The diagnosis comes from plain rules with fixed thresholds that you can read, test and change. `--ai` is an optional second opinion from a model you run or pay for yourself. The code itself was written with Claude Code, which you can see in the commit history, and [DECISIONS.md](DECISIONS.md) says why things are the way they are.
 
-**How fast is it?** It watches your computer for one second and needs about 0.2 seconds of processor time to do it. Details are in [BENCHMARKS.md](docs/BENCHMARKS.md).
+**How fast is it?** It watches your computer for one second and uses less than half a second of processor time, including the system tools it asks. Details are in [BENCHMARKS.md](docs/BENCHMARKS.md).
 
 **Can I turn a rule off?** Yes. Save the output of `whyslow config` as `~/.config/whyslow/config.toml`, then ignore rules or apps, or change the thresholds.
 
@@ -150,9 +150,9 @@ If you like watching processes, keep btop. It's lovely. Run whyslow when you wan
 
 ## What's next
 
-- GPU load and video memory
-- Battery wear and slow chargers
-- Wi-Fi signal and DNS problems, still without sending anything
+- Which app keeps the graphics chip busy, on Linux and Windows too
+- Video memory and battery wear
+- Weak Wi-Fi on macOS and Windows, and slow DNS, still without sending anything
 - A history of slow moments, so you can ask what happened at 3 pm
 - Texts in other languages
 

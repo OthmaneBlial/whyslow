@@ -4,14 +4,16 @@ Goals: start in under 300 ms, diagnose in under 3 s. Measured with `python3 scri
 
 ## MacBook with M2, 16 GB, macOS 26.6
 
-577 processes running, load average 3.4, on 2026-12-26.
+586 processes running, on 2026-12-26, with Low Power Mode on, which slows the processor down.
 
 | | Median | Slowest | Processor time | Memory |
 | --- | ---: | ---: | ---: | ---: |
-| Start (`--version`) | 7 ms | 15 ms | 6 ms | 7 MB |
-| Rules and report (`--demo`) | 12 ms | 16 ms | 10 ms | 8 MB |
-| Full diagnosis | 1.22 s | 2.18 s | 232 ms | 13 MB |
-| Full diagnosis with `--deep` | 5.22 s | 5.78 s | 232 ms | 13 MB |
+| Start (`--version`) | 6 ms | 9 ms | 5 ms | 7 MB |
+| Rules and report (`--demo`) | 13 ms | 15 ms | 11 ms | 8 MB |
+| Full diagnosis | 1.21 s | 1.22 s | 405 ms | 14 MB |
+| Full diagnosis with `--deep` | 5.21 s | 5.21 s | 398 ms | 14 MB |
+
+A slow computer is where it matters, so here is the same Mac while it rendered a video on all cores, load average 33: 1.45 s, 1.46 s and 1.48 s in three runs.
 
 1.0 s of the diagnosis (5.0 s with `--deep`) is whyslow watching the counters, on purpose. The rest is mostly waiting for system tools like `vm_stat`. The program is 3.3 MB, without any other files.
 
