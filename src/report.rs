@@ -48,11 +48,11 @@ pub fn render(d: &Diagnosis, st: &Style, roast: bool) -> String {
         let apps: Vec<_> = apps.iter().filter(|a| a.mem >= 100 * MB).take(5).collect();
         if !apps.is_empty() {
             line(String::new());
-            line(st.dim(format!("{:<20}{:>9}{:>12}", "Biggest apps", "memory", "of a core")));
+            line(st.dim(format!("{:<26}{:>9}{:>12}", "Biggest apps", "memory", "of a core")));
         }
         for a in apps {
-            let (name, cpu) = (format!("{:<20.20}", a.name), format!("{:>11.0}%", a.cpu));
-            line(format!("{}{:>9}{}", st.paint(Color::Cream, name), fmt::mem(a.mem), st.dim(cpu)));
+            let name = if a.name.chars().count() > 24 { a.name.chars().take(22).chain("..".chars()).collect() } else { a.name.to_string() };
+            line(format!("{}{:>9}{}", st.paint(Color::Cream, format!("{name:<26}")), fmt::mem(a.mem), st.dim(format!("{:>11.0}%", a.cpu))));
         }
     } else {
         line(st.dim("Slow because:"));

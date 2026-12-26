@@ -71,10 +71,10 @@ pub struct Cli {
     #[arg(long)]
     demo: bool,
     /// No colours or special characters
-    #[arg(long)]
+    #[arg(long, global = true)]
     plain: bool,
     /// When to use colours
-    #[arg(long, value_enum, default_value = "auto", value_name = "WHEN")]
+    #[arg(long, value_enum, default_value = "auto", value_name = "WHEN", global = true)]
     color: When,
 }
 
@@ -258,8 +258,10 @@ fn dry_run(d: &Diagnosis, st: &Style) -> Result<()> {
 
 /// The interactive part after the report.
 fn fixes(cli: &Cli, cfg: &Config, d: &Diagnosis, source: Source, st: &Style) -> Result<()> {
+    // The keys only reach the numbered causes. --fix goes through the small ones too.
+    let reach = if cli.fix { d.causes.len() } else { d.culprits().count().min(report::MAX_CULPRITS) };
     let fixable: Vec<(usize, &str, &Fix)> =
-        d.culprits().take(report::MAX_CULPRITS).enumerate().filter_map(|(i, c)| Some((i + 1, c.id, c.fix.as_ref()?))).collect();
+        d.causes.iter().take(reach).enumerate().filter_map(|(i, c)| Some((i + 1, c.id, c.fix.as_ref()?))).collect();
     let mut fixed: Vec<&str> = vec![];
     if fixable.is_empty() {
         return Ok(());
