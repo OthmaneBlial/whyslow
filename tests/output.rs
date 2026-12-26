@@ -82,6 +82,8 @@ fn json_is_valid_and_stable() {
     assert!(ok);
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!((v["schema"].as_u64(), v["score"].as_u64(), v["slow"].as_bool()), (Some(1), Some(91), Some(true)));
+    let (_, rules, _) = whyslow(&["--explain", "list", "--json"]);
+    assert!(serde_json::from_str::<serde_json::Value>(&rules).unwrap().as_array().unwrap().len() > 30);
     let first = &v["causes"][0];
     for key in ["id", "title", "headline", "app", "severity", "confidence", "evidence", "explanation", "fix"] {
         assert!(!first[key].is_null(), "{key}");

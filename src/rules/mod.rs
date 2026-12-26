@@ -16,6 +16,7 @@ use crate::fix::{self, Fix};
 use crate::snapshot::*;
 use serde::Serialize;
 
+#[derive(Serialize)]
 pub struct Rule {
     pub id: &'static str,
     pub title: &'static str,
@@ -28,7 +29,9 @@ pub struct Rule {
     /// The `--roast` version of `meaning`. `{app}` becomes the guilty app.
     pub roast: &'static str,
     /// Vaguer rules this one makes redundant when they blame the same app, or no app.
+    #[serde(skip)]
     pub hides: &'static [&'static str],
+    #[serde(skip)]
     pub check: fn(&Ctx) -> Option<Hit>,
 }
 

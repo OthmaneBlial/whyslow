@@ -254,14 +254,13 @@ pub(crate) fn ignore_mount(mount: &Path) -> bool {
     ["/boot", "/snap", "/var/lib/docker", "/run", "/etc", "/proc", "/sys", "/dev"].iter().any(|p| mount.starts_with(p))
 }
 
-/// The name used in /proc/diskstats. "/dev/mapper/root" and "/dev/disk/by-uuid/..." are links to it.
-/// "/dev/root" does not exist at all, so the device number of the mount has to tell.
+/// The name used in /proc/diskstats. The path can be anything ("/dev/root", "/dev/mapper/home",
+/// "/dev/disk/by-uuid/..."), so the device number decides. Some mounts name a device that isn't there.
 pub(crate) fn device_name(name: &OsStr, mount: &Path) -> String {
-    let by_number = || {
-        let dev = std::os::unix::fs::MetadataExt::dev(&std::fs::metadata(mount).ok()?);
-        std::fs::canonicalize(format!("/sys/dev/block/{}:{}", libc::major(dev), libc::minor(dev))).ok()
-    };
-    let path = std::fs::canonicalize(name).ok().or_else(by_number).unwrap_or_else(|| name.into());
+    use std::os::unix::fs::MetadataExt;
+    let numbers = [std::fs::metadata(name).map(|m| m.rdev()), std::fs::metadata(mount).map(|m| m.dev())];
+    let by_number = |dev: u64| std::fs::canonicalize(format!("/sys/dev/block/{}:{}", libc::major(dev), libc::minor(dev))).ok();
+    let path = numbers.into_iter().flatten().filter(|dev| *dev != 0).find_map(by_number).unwrap_or_else(|| name.into());
     path.file_name().unwrap_or(name).to_string_lossy().into_owned()
 }
 

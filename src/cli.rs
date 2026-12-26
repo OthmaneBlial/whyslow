@@ -127,7 +127,7 @@ pub fn run() -> Result<()> {
         None => {}
     }
     if let Some(id) = &cli.explain {
-        return explain(id, &style);
+        return explain(id, cli.json, &style);
     }
     let cfg = config::load()?;
     let roast = cli.roast || cfg.roast;
@@ -221,12 +221,13 @@ fn measure(cli: &Cli, st: &Style) -> Snapshot {
     snap
 }
 
-fn explain(id: &str, st: &Style) -> Result<()> {
+fn explain(id: &str, json: bool, st: &Style) -> Result<()> {
     if matches!(id, "list" | "all") {
-        return print(&report::rule_list(st));
+        let all: Vec<_> = rules::all().collect();
+        return print(&if json { serde_json::to_string_pretty(&all)? + "\n" } else { report::rule_list(st) });
     }
     if let Some(rule) = rules::find(id) {
-        return print(&report::explain(rule, st));
+        return print(&if json { serde_json::to_string_pretty(rule)? + "\n" } else { report::explain(rule, st) });
     }
     let close: Vec<&str> = rules::all().map(|r| r.id).filter(|r| r.split('-').any(|w| w.len() > 2 && id.contains(w))).collect();
     let hint = if close.is_empty() { String::new() } else { format!(" Did you mean {}?", close.join(" or ")) };

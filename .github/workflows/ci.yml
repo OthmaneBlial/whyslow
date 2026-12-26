@@ -52,11 +52,9 @@ jobs:
           $w --explain list > /dev/null
           $w completions bash > /dev/null
           $w man > /dev/null
-      - name: What Linux says about its disks
+      - name: The system disk is recognised
         if: runner.os == 'Linux'
-        run: |
-          findmnt / && ls -l /dev/root /dev/disk/by-uuid || true
-          cat /proc/diskstats
+        run: ./target/release/whyslow --snapshot | jq -e '.disks[0].busy != null'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: snapshot-${{ matrix.os }}
