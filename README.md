@@ -39,7 +39,7 @@ irm https://othmaneblial.github.io/whyslow/install.ps1 | iex
 
 ```sh
 # Homebrew
-brew tap othmaneblial/whyslow https://github.com/OthmaneBlial/whyslow && brew install whyslow
+brew tap othmaneblial/whyslow https://github.com/OthmaneBlial/whyslow && brew install othmaneblial/whyslow/whyslow
 
 # Scoop
 scoop bucket add whyslow https://github.com/OthmaneBlial/whyslow; scoop install whyslow

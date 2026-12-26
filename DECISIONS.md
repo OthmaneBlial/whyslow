@@ -57,7 +57,7 @@ Short log of choices made while building whyslow, newest at the bottom of each s
 
 ## Distribution
 
-- **D25. This repository is its own Homebrew tap and Scoop bucket** (`Formula/`, `bucket/`), so no second repository is needed.
+- **D25. This repository is its own Homebrew tap and Scoop bucket** (`Formula/`, `bucket/`), so no second repository is needed. Homebrew only trusts other people's formulas when they are installed by their full name, so the command says `othmaneblial/whyslow/whyslow`.
 - **D26. Linux binaries are static (musl).** One file runs on every distribution.
 - **D27. GitHub Actions are pinned by commit**, and release files get checksums and build provenance attestations.
 

@@ -1,0 +1,94 @@
+name: Install
+# Tries every way to install the latest release on fresh machines. Run it after scripts/update-packaging.sh.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  script:
+    name: script, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    steps:
+      - run: curl -fsSL https://othmaneblial.github.io/whyslow/install.sh | sh
+      - run: ~/.local/bin/whyslow
+
+  homebrew:
+    name: Homebrew, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - run: |
+          set -eu
+          if [ -d /home/linuxbrew ]; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
+          brew tap othmaneblial/whyslow https://github.com/OthmaneBlial/whyslow && brew install othmaneblial/whyslow/whyslow
+          whyslow
+          brew test othmaneblial/whyslow/whyslow
+          brew audit --strict othmaneblial/whyslow/whyslow
+
+  arch:
+    name: Arch Linux
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          useradd builder
+          cp -r packaging/aur /tmp/aur
+          chown -R builder /tmp/aur
+          cd /tmp/aur
+          su builder -c "makepkg --printsrcinfo" > /tmp/srcinfo
+          diff -B .SRCINFO /tmp/srcinfo
+          su builder -c "makepkg"
+          pacman -U --noconfirm whyslow-bin-*.pkg.tar.zst
+          whyslow
+
+  cargo:
+    name: Cargo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: rustup update stable && rustup default stable
+      - run: cargo install --git https://github.com/OthmaneBlial/whyslow
+      - run: whyslow
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Script, PowerShell 7
+        shell: pwsh
+        run: |
+          irm https://othmaneblial.github.io/whyslow/install.ps1 | iex
+          & "$env:LOCALAPPDATA\Programs\whyslow\whyslow.exe"
+      - name: Script, the PowerShell that comes with Windows
+        shell: powershell
+        run: |
+          irm https://othmaneblial.github.io/whyslow/install.ps1 | iex
+          & "$env:LOCALAPPDATA\Programs\whyslow\whyslow.exe" --version
+      - name: Scoop
+        shell: pwsh
+        run: |
+          iex "& {$(irm get.scoop.sh)} -RunAsAdmin"
+          $env:PATH = "$HOME\scoop\shims;$env:PATH"
+          scoop bucket add whyslow https://github.com/OthmaneBlial/whyslow; scoop install whyslow/whyslow
+          & "$HOME\scoop\shims\whyslow.exe" --version
+      - name: The winget manifest is valid
+        shell: pwsh
+        run: winget validate --manifest packaging\winget --disable-interactivity
