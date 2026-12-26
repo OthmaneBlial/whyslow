@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as home:
     (cache / "wheel").write_bytes(os.urandom(320_000_000))
     precious = pathlib.Path(home, "precious.txt")
     precious.write_text("keep me")
-    fix("disk-full", "disk_percent = 1", [(r"pip downloads.*\[y/N\]", "y\n")], home)
+    fix("disk-full", "disk_percent = 1\ndisk_free_gb = 100000", [(r"pip downloads.*\[y/N\]", "y\n")], home)
     assert cache.is_dir() and not list(cache.iterdir()), "the cache is not empty"
     assert precious.read_text() == "keep me"
 

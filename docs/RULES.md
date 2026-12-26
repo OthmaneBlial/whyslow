@@ -161,7 +161,7 @@ SSDs need free space to write quickly, and the system needs room for swap, updat
 
 **What to do.** Empty the trash, delete old downloads and disk images, and clear developer caches. Aim for 15% free.
 
-**How whyslow can tell.** The system disk above thresholds.disk_percent (default 90%), or with less than thresholds.disk_free_gb free (default 10 GB).
+**How whyslow can tell.** The system disk above thresholds.disk_percent (default 90%) with less than 100 GB free, or with less than thresholds.disk_free_gb free (default 10 GB).
 
 ## The disk can't keep up
 
@@ -321,7 +321,7 @@ Most of your processor is idle, but this program can only use one core at a time
 
 **What to do.** Nothing is broken. Check whether the app has a setting for threads or workers, or a lighter mode.
 
-**How whyslow can tell.** One process between 90% and 115% of a core while the whole processor is under half busy, on a machine with 4 or more cores.
+**How whyslow can tell.** One process between 90% and 115% of a core, now and at least half of the time since it started, while the whole processor is under half busy. Needs 4 or more cores.
 
 ## Programs are queueing up
 

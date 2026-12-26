@@ -8,7 +8,7 @@ pub const RULES: &[Rule] = &[
         id: "disk-full",
         title: "The disk is almost full",
         meaning: "SSDs need free space to write quickly, and the system needs room for swap, updates and temporary files. A nearly full disk gets slower, and a completely full one breaks things.",
-        detects: "The system disk above thresholds.disk_percent (default 90%), or with less than thresholds.disk_free_gb free (default 10 GB).",
+        detects: "The system disk above thresholds.disk_percent (default 90%) with less than 100 GB free, or with less than thresholds.disk_free_gb free (default 10 GB).",
         advice: "Empty the trash, delete old downloads and disk images, and clear developer caches. Aim for 15% free.",
         roast: "Your disk is so full it has started judging your Downloads folder.",
         hides: &[],
@@ -60,7 +60,9 @@ fn disk_full(c: &Ctx) -> Option<Hit> {
     let d = c.snap.system_disk()?;
     let used = d.used_pct();
     let small = (c.cfg.thresholds.disk_free_gb * 1e9) as u64;
-    if (used as f64) < c.cfg.thresholds.disk_percent && d.free >= small {
+    // 90% of a 4 TB drive still leaves plenty of room to work with.
+    let crowded = used as f64 >= c.cfg.thresholds.disk_percent && d.free < 100_000_000_000;
+    if !crowded && d.free >= small {
         return None;
     }
     let severity = if used >= 98.0 || d.free < 3_000_000_000 {

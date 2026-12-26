@@ -86,7 +86,7 @@ thresholds! {
     gpu_percent = 85.0,
     /// programs started per second that hint at a script gone wild
     new_processes_per_s = 100.0,
-    /// how full the system disk may get
+    /// how full the system disk may get, when less than 100 GB is free
     disk_percent = 90.0,
     /// free space that is always too little, in GB
     disk_free_gb = 10.0,

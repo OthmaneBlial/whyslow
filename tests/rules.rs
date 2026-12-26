@@ -155,6 +155,13 @@ fn one_busy_second_is_no_single_core_limit() {
 }
 
 #[test]
+fn a_huge_disk_has_room_at_ninety_percent() {
+    let mut s = healthy(Os::Linux);
+    (s.disks[0].total, s.disks[0].free) = (4_000_000_000_000, 300_000_000_000);
+    assert_eq!(ids(&run(&s)), Vec::<&str>::new());
+}
+
+#[test]
 fn every_rule_finds_its_problem() {
     for (id, os, break_it) in CASES {
         let mut s = healthy(*os);
@@ -252,7 +259,7 @@ fn ignore_lists_and_thresholds_work() {
     cfg.ignore.rules = vec!["disk-full".into()];
     let causes = diagnose(&tired(), &cfg);
     assert!(causes.iter().all(|c| c.id != "disk-full" && c.app.as_deref() != Some("Chrome")));
-    cfg.thresholds.disk_percent = 40.0;
+    cfg.thresholds.disk_free_gb = 5000.0;
     cfg.ignore.rules.clear();
     assert!(diagnose(&healthy(Os::Linux), &cfg).iter().any(|c| c.id == "disk-full"));
 }
