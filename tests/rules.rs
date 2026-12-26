@@ -186,11 +186,22 @@ fn system_processes_are_never_offered_for_quitting() {
 }
 
 #[test]
+fn terminals_and_shells_are_never_offered_for_quitting() {
+    for name in ["Terminal", "WindowsTerminal.exe", "tmux: server", "zsh"] {
+        let mut s = healthy(Os::Macos);
+        s.memory.available = GB / 2;
+        s.memory.pressure = Some(Pressure::Critical);
+        add(&mut s, name, "/opt/terminal", 9000, 5.0);
+        assert!(run(&s).iter().all(|c| !matches!(&c.fix, Some(f) if matches!(f.action, Action::Quit { .. }))), "{name}");
+    }
+}
+
+#[test]
 fn the_terminal_we_run_in_is_never_offered_for_quitting() {
     let mut s = healthy(Os::Macos);
-    add_app(&mut s, "Warp", 9000, 0, 10.0);
+    add_app(&mut s, "Obscureterm", 9000, 0, 10.0);
     assert!(run(&s).iter().any(|c| matches!(c.fix.as_ref().map(|f| &f.action), Some(Action::Quit { .. }))));
-    s.host_apps = vec![app_name("Warp", "", None)];
+    s.host_apps = vec![app_name("Obscureterm", "", None)];
     assert!(!run(&s).iter().any(|c| matches!(c.fix.as_ref().map(|f| &f.action), Some(Action::Quit { .. }))));
 }
 

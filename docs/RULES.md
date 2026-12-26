@@ -341,7 +341,7 @@ Every one of these programs starts when you log in and stays in the background. 
 
 **What to do.** Turn off updaters and helpers of apps you rarely use. The apps still work when you open them.
 
-**How whyslow can tell.** More than thresholds.startup_items (default 15) third-party startup items: launch agents and daemons (macOS), autostart entries and user services (Linux), Run keys and the Startup folder (Windows).
+**How whyslow can tell.** More than thresholds.startup_items (default 15) third-party programs that start by themselves: launch agents, login items and daemons (macOS), autostart entries and the services you switched on (Linux), Run keys and the Startup folder (Windows).
 
 ## Dead processes are piling up
 

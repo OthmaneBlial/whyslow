@@ -119,6 +119,46 @@ const PROTECTED: &[&str] = &[
     "runtimebroker",
 ];
 
+/// Terminals and shells. `host_apps` finds the one we run in, but not through tmux, and quitting
+/// "zsh" would end every shell at once.
+const TERMINALS: &[&str] = &[
+    "terminal",
+    "iterm2",
+    "ghostty",
+    "kitty",
+    "alacritty",
+    "wezterm-gui",
+    "warp",
+    "warp-terminal",
+    "windowsterminal",
+    "openconsole",
+    "conhost",
+    "gnome-terminal-server",
+    "kgx",
+    "ptyxis",
+    "ptyxis-agent",
+    "konsole",
+    "xfce4-terminal",
+    "tilix",
+    "terminator",
+    "foot",
+    "xterm",
+    "tmux",
+    "tmux: server",
+    "screen",
+    "zellij",
+    "mosh-server",
+    "sh",
+    "bash",
+    "dash",
+    "zsh",
+    "fish",
+    "nu",
+    "pwsh",
+    "powershell",
+    "cmd",
+];
+
 /// True when quitting this app could hurt the system, the session, or the terminal we run in.
 pub fn is_protected(app: &App, host_apps: &[String]) -> bool {
     let system_path = |p: &Proc| {
@@ -132,7 +172,8 @@ pub fn is_protected(app: &App, host_apps: &[String]) -> bool {
         || host_apps.iter().any(|h| h == app.name)
         || app.procs.iter().any(|p| {
             let n = p.name.to_lowercase();
-            p.pid <= 1 || PROTECTED.contains(&n.strip_suffix(".exe").unwrap_or(&n)) || system_path(p)
+            let n = n.strip_suffix(".exe").unwrap_or(&n);
+            p.pid <= 1 || PROTECTED.contains(&n) || TERMINALS.contains(&n) || system_path(p)
         })
 }
 
@@ -148,9 +189,15 @@ pub fn quit(app: &App, snap: &Snapshot) -> Option<Fix> {
     let gains = [(app.mem >= 200 * MB).then(|| fmt::mem(app.mem)), (app.cpu >= 50.0).then(|| fmt::cores(app.cpu))];
     let gains: Vec<String> = gains.into_iter().flatten().collect();
     let name = fmt::capital(app.name);
-    let mut steps = vec![match snap.os {
-        Os::Linux => format!("{name} gets a normal stop signal. Save your work in it first."),
-        _ => format!("{name} gets a normal quit request, so it can ask you to save first."),
+    // Command-line programs, and everything on Linux, can only be told to stop.
+    let has_window = match snap.os {
+        Os::Macos => app.procs.iter().any(|p| p.exe.contains(".app/")),
+        Os::Windows => true,
+        Os::Linux => false,
+    };
+    let mut steps = vec![match has_window {
+        false => format!("{name} gets a normal stop signal. Save your work in it first."),
+        true => format!("{name} gets a normal quit request, so it can ask you to save first."),
     }];
     match app.kind {
         Kind::Browser => steps.push("Your tabs come back with \"Reopen Closed Tabs\" or \"Restore previous session\".".into()),

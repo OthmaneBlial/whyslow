@@ -92,14 +92,12 @@ fn container() -> Option<Container> {
 }
 
 fn startup() -> Vec<StartupItem> {
-    let user = std::env::var_os("XDG_CONFIG_HOME")
-        .map(Into::into)
-        .or_else(|| home_dir().map(|h| h.join(".config")))
-        .map(|c: std::path::PathBuf| c.join("autostart"));
+    let config: Option<std::path::PathBuf> =
+        std::env::var_os("XDG_CONFIG_HOME").map(Into::into).or_else(|| home_dir().map(|h| h.join(".config")));
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let mut entries: HashMap<String, StartupItem> = HashMap::new();
     // A user file with the same name replaces the system one, so read the user's folder last.
-    let dirs = [Some("/etc/xdg/autostart".into()), user];
+    let dirs = [Some("/etc/xdg/autostart".into()), config.as_ref().map(|c| c.join("autostart"))];
     for (mine, dir) in dirs.into_iter().enumerate().filter_map(|(i, d)| Some((i == 1, d?))) {
         for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
             let Some(file) = path.file_name().and_then(|f| f.to_str()).filter(|f| f.ends_with(".desktop")) else { continue };
@@ -115,15 +113,26 @@ fn startup() -> Vec<StartupItem> {
         }
     }
     let mut items: Vec<StartupItem> = entries.into_values().collect();
-    let units = run("systemctl", &["--user", "list-unit-files", "--type=service", "--state=enabled", "--no-legend", "--plain"]);
-    items.extend(units.unwrap_or_default().lines().filter_map(|l| l.split_whitespace().next()).map(|unit| StartupItem {
-        name: unit.trim_end_matches(".service").to_string(),
-        kind: StartupKind::SystemdUser,
-        source: unit.to_string(),
-        mine: true,
-    }));
+    items.extend(config.map(|c| user_units(&c.join("systemd/user"))).unwrap_or_default());
     items.sort_by(|a, b| a.name.cmp(&b.name));
     items
+}
+
+/// Services this user switched on. System-wide ones are part of the distribution, and need root to turn off.
+fn user_units(dir: &Path) -> Vec<StartupItem> {
+    let list = |dir: &Path| std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
+    let wants = list(dir).into_iter().filter(|p| p.extension().is_some_and(|e| e == "wants"));
+    let units = wants.flat_map(|w| list(&w)).filter(|u| u.extension().is_some_and(|e| e == "service"));
+    units
+        .filter_map(|u| {
+            Some(StartupItem {
+                name: u.file_stem()?.to_str()?.to_string(),
+                kind: StartupKind::SystemdUser,
+                source: u.file_name()?.to_str()?.to_string(),
+                mine: true,
+            })
+        })
+        .collect()
 }
 
 /// The app's name if this autostart entry is active on the current desktop.
@@ -131,7 +140,8 @@ fn desktop_entry(text: &str, desktop: &str) -> Option<String> {
     let main = text.split("\n[").next()?;
     let get = |key: &str| main.lines().find_map(|l| l.strip_prefix(key)?.trim_start().strip_prefix('=').map(str::trim));
     let listed = |v: &str| v.split(';').any(|d| !d.is_empty() && desktop.split(':').any(|c| c.eq_ignore_ascii_case(d)));
-    let off = get("Hidden") == Some("true")
+    // NoDisplay marks the desktop's own parts, which its settings do not list either.
+    let off = ["Hidden", "NoDisplay", "X-GNOME-HiddenUnderSystemd"].iter().any(|k| get(k) == Some("true"))
         || get("X-GNOME-Autostart-enabled") == Some("false")
         || get("OnlyShowIn").is_some_and(|v| !listed(v))
         || get("NotShowIn").is_some_and(listed);
@@ -313,10 +323,23 @@ mod tests {
     }
 
     #[test]
+    fn finds_services_the_user_switched_on() {
+        let dir = std::env::temp_dir().join(format!("whyslow-units-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("default.target.wants")).unwrap();
+        for file in ["written-but-off.service", "default.target.wants/syncthing.service", "default.target.wants/some.timer"] {
+            std::fs::write(dir.join(file), "").unwrap();
+        }
+        let units = user_units(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(units.iter().map(|u| (u.name.as_str(), u.source.as_str())).collect::<Vec<_>>(), [("syncthing", "syncthing.service")]);
+    }
+
+    #[test]
     fn respects_autostart_rules() {
         let entry = "[Desktop Entry]\nName=Slack\nExec=slack\n[Desktop Action x]\nHidden=true\n";
         assert_eq!(desktop_entry(entry, "GNOME").as_deref(), Some("Slack"));
         assert_eq!(desktop_entry("[Desktop Entry]\nName=A\nHidden=true\n", "GNOME"), None);
+        assert_eq!(desktop_entry("[Desktop Entry]\nName=A\nNoDisplay=true\n", "GNOME"), None);
         assert_eq!(desktop_entry("[Desktop Entry]\nName=A\nOnlyShowIn=KDE;\n", "ubuntu:GNOME"), None);
         assert_eq!(desktop_entry("[Desktop Entry]\nName=A\nOnlyShowIn=GNOME;\n", "ubuntu:GNOME").as_deref(), Some("A"));
     }

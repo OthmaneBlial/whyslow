@@ -252,6 +252,7 @@ fn light_background() -> Option<bool> {
 }
 
 /// Reads "...]11;rgb:ffff/ffff/ffff...", with one to four digits per colour.
+#[cfg(any(unix, test))]
 fn is_light(answer: &str) -> Option<bool> {
     let colors = answer.split_once("]11;")?.1.split_once(':')?.1;
     let mut parts = colors.split('/').map(|p| {

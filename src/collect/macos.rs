@@ -59,38 +59,43 @@ fn vm_stat(text: &str, key: &str) -> Option<u64> {
     Some(pages * page)
 }
 
-/// Third-party background jobs: loaded user agents, plus daemons installed by apps.
+/// Third-party background jobs that start by themselves: user agents, login items and system daemons.
 fn startup() -> Vec<StartupItem> {
     let loaded = run("/bin/launchctl", &["list"]).unwrap_or_default();
+    let agents = loaded.lines().skip(1).filter_map(|l| l.split('\t').nth(2)).map(|label| (label.to_string(), true));
+    let daemons = std::fs::read_dir("/Library/LaunchDaemons").into_iter().flatten().flatten();
+    let daemons = daemons.filter_map(|e| Some((e.file_name().to_str()?.strip_suffix(".plist")?.to_string(), false)));
+    let ours = |label: &str| ["com.apple.", "application.", "0x", "[0x"].iter().any(|p| label.starts_with(p));
+    let jobs: Vec<(String, bool)> = agents.chain(daemons).filter(|(label, _)| !ours(label)).collect();
+    // SAFETY: getuid cannot fail.
+    let gui = format!("gui/{}", unsafe { libc::getuid() });
     let agents = home_dir().map(|h| h.join("Library/LaunchAgents"));
-    let mut items: Vec<StartupItem> = loaded
-        .lines()
-        .skip(1)
-        .filter_map(|l| l.split('\t').nth(2))
-        .filter(|label| !["com.apple.", "application.", "0x", "[0x"].iter().any(|p| label.starts_with(p)))
-        .map(|label| {
-            let own = agents.as_ref().map(|d| d.join(format!("{label}.plist"))).filter(|p| p.exists());
+    let look = |(name, agent): (String, bool)| {
+        let text = run("/bin/launchctl", &["print", &format!("{}/{name}", if agent { &gui } else { "system" })])?;
+        starts_by_itself(&text).then(|| {
+            let own = agents.as_ref().map(|d| d.join(format!("{name}.plist"))).filter(|p| agent && p.exists());
             StartupItem {
-                name: label.to_string(),
-                kind: StartupKind::LaunchAgent,
+                kind: if agent { StartupKind::LaunchAgent } else { StartupKind::LaunchDaemon },
                 mine: own.is_some(),
                 source: own.map(|p| p.display().to_string()).unwrap_or_default(),
+                name,
             }
         })
-        .collect();
-    let daemons = std::fs::read_dir("/Library/LaunchDaemons").into_iter().flatten().flatten();
-    items.extend(daemons.filter_map(|e| {
-        let path = e.path();
-        let name = path.file_name()?.to_str()?.strip_suffix(".plist")?.to_string();
-        (!name.starts_with("com.apple.")).then(|| StartupItem {
-            name,
-            kind: StartupKind::LaunchDaemon,
-            source: path.display().to_string(),
-            mine: false,
-        })
-    }));
+    };
+    let mut items: Vec<StartupItem> = std::thread::scope(|s| {
+        let looks: Vec<_> = jobs.into_iter().map(|job| s.spawn(|| look(job))).collect();
+        looks.into_iter().filter_map(|l| l.join().ok()?).collect()
+    });
     items.sort_by(|a, b| a.name.cmp(&b.name));
     items
+}
+
+/// Reads `launchctl print`. Many jobs are only registered, and run when something asks for them.
+fn starts_by_itself(text: &str) -> bool {
+    let field = |name: &str| text.lines().find_map(|l| l.trim().strip_prefix(name)?.strip_prefix(" = ")).unwrap_or("");
+    let login_item = field("managed_by") == "com.apple.xpc.ServiceManagement" && field("type") == "Submitted";
+    let always = field("properties").split(" | ").any(|p| matches!(p, "runatload" | "keepalive"));
+    !field("path").starts_with("/System/") && (login_item || always)
 }
 
 pub(crate) fn processes(_: &mut System) -> Vec<Raw> {
@@ -213,6 +218,19 @@ pub(crate) fn inodes_used(_: &Path) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn on_demand_jobs_are_not_startup_items() {
+        let job = |path: &str, kind: &str, more: &str| format!("gui/501/x = {{\n\tpath = {path}\n\ttype = {kind}\n{more}\n}}\n");
+        assert!(starts_by_itself(&job(
+            "/Library/LaunchAgents/x.plist",
+            "LaunchAgent",
+            "\tproperties = keepalive | runatload | inferred program"
+        )));
+        assert!(starts_by_itself(&job("(submitted by smd.342)", "Submitted", "\tmanaged_by = com.apple.xpc.ServiceManagement")));
+        assert!(!starts_by_itself(&job("/Library/LaunchDaemons/x.plist", "LaunchDaemon", "\tproperties = managed LWCR | has LWCR")));
+        assert!(!starts_by_itself(&job("/System/Library/LaunchAgents/x.plist", "LaunchAgent", "\tproperties = runatload")));
+    }
 
     #[test]
     fn reads_ps_lines() {

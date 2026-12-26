@@ -19,7 +19,7 @@ pub const RULES: &[Rule] = &[
         id: "startup-bloat",
         title: "Too many things start with the computer",
         meaning: "Every one of these programs starts when you log in and stays in the background. Each costs a little; together they slow down every start and every day.",
-        detects: "More than thresholds.startup_items (default 15) third-party startup items: launch agents and daemons (macOS), autostart entries and user services (Linux), Run keys and the Startup folder (Windows).",
+        detects: "More than thresholds.startup_items (default 15) third-party programs that start by themselves: launch agents, login items and daemons (macOS), autostart entries and the services you switched on (Linux), Run keys and the Startup folder (Windows).",
         advice: "Turn off updaters and helpers of apps you rarely use. The apps still work when you open them.",
         roast: "Your login opens more programs than you do all week.",
         hides: &[],

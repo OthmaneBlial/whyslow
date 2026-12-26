@@ -109,8 +109,8 @@ Every cause comes with its severity, how sure whyslow is, the evidence, and what
 ## Safe by design
 
 - **It asks first.** Every fix is described and waits for a `y`. Enter means no. There is no flag to skip the question.
-- **Apps are asked to quit, not killed.** They can still ask you to save. Only if an app ignores that, whyslow asks you a second time before it forces it.
-- **Some things are never offered:** system processes, the terminal you are typing in, and anything that belongs to another user.
+- **Apps are asked to quit, not killed.** On macOS and Windows they can still ask you to save. Linux has no such request, only a polite stop signal, so whyslow reminds you to save first. If an app doesn't react, whyslow asks a second time before it forces it.
+- **Some things are never offered:** system processes, terminals and shells, and anything that belongs to another user.
 - **Files are only deleted from a short built-in list of caches** that rebuild themselves, like npm downloads or Xcode build files.
 - **No network.** The program contains no networking code and no telemetry. Only `--ai` can send something: it shows you the exact anonymised text, asks, and then uses your own `curl` with the address you configured.
 - **No root.** It runs as you and sees what you can see. If something stays hidden, `whyslow doctor` says so.

@@ -192,10 +192,11 @@ fn lower_priority(all: &[Target], st: &Style) -> bool {
         good(st, "It already finished.");
         return false;
     }
-    let mut args = vec!["-n".to_string(), "10".into(), "-p".into()];
-    args.extend(pids);
-    // renice reports failure when one of many short-lived processes is already gone, so judge by effect elsewhere.
-    succeeds("renice", &args);
+    // One by one, because a helper that just ended would fail the whole call.
+    if !pids.iter().any(|pid| succeeds("renice", &["-n", "10", "-p", pid])) {
+        bad(st, "Your system didn't allow that. Nothing was changed.");
+        return false;
+    }
     good(st, "Done. Everything else goes first now.");
     true
 }
@@ -297,10 +298,7 @@ fn turn_off(item: &StartupItem) -> Option<String> {
         StartupKind::LaunchAgent => {
             // SAFETY: getuid cannot fail.
             let service = format!("gui/{}/{}", unsafe { libc::getuid() }, item.name);
-            let done = succeeds("/bin/launchctl", &["disable", &service]);
-            // It may not be running right now, so a failed bootout is fine.
-            succeeds("/bin/launchctl", &["bootout", &service]);
-            done.then(|| format!("launchctl enable {service}"))
+            succeeds("/bin/launchctl", &["disable", &service]).then(|| format!("launchctl enable {service}"))
         }
         StartupKind::SystemdUser => {
             succeeds("systemctl", &["--user", "disable", &item.source]).then(|| format!("systemctl --user enable {}", item.source))
