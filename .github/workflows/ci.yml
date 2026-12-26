@@ -61,19 +61,14 @@ jobs:
           w=target/release/whyslow
           [ "$RUNNER_OS" != Windows ] || w=$w.exe
           python scripts/e2e.py "$w"
-      - name: Benchmark
-        run: python scripts/benchmark.py
-      - name: A busy disk is noticed
-        if: runner.os != 'macOS'
+      - name: Make it slow and ask why
         shell: bash
         run: |
-          timeout 8 dd if=/dev/zero of="$HOME/busy.bin" bs=1M count=8000 oflag=direct &
-          sleep 1
-          ./target/release/whyslow --snapshot > busy.json
-          jq -c '.disks[0], .memory, .cpu.clock_cap' busy.json
-          jq -e '.disks[0] | .busy > 20 and .write > 1e6' busy.json
-          wait || true
-          rm "$HOME/busy.bin"
+          w=target/release/whyslow
+          [ "$RUNNER_OS" != Windows ] || w=$w.exe
+          python scripts/slow.py "$w"
+      - name: Benchmark
+        run: python scripts/benchmark.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: snapshot-${{ matrix.os }}
