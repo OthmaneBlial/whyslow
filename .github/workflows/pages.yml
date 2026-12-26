@@ -27,7 +27,7 @@ jobs:
       - name: Collect the site
         run: |
           set -eu
-          cp -r docs site
+          cp -R docs site
           rm -f site/*.md
           cp install.sh install.ps1 site/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

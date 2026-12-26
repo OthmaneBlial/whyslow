@@ -46,7 +46,7 @@ jobs:
       - run: |
           set -eu
           useradd builder
-          cp -r packaging/aur /tmp/aur
+          cp -R packaging/aur /tmp/aur
           chown -R builder /tmp/aur
           cd /tmp/aur
           su builder -c "makepkg --printsrcinfo" > /tmp/srcinfo
