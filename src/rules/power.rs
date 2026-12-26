@@ -139,14 +139,17 @@ fn capped(c: &Ctx) -> Option<Hit> {
     let (severity, confidence) = if c.snap.os == Os::Windows { (Medium, 60) } else { (High, 80) };
     Some(
         Hit::new(severity, confidence, format!("Your processor is held at {cap:.0}% of its full speed"))
-            .proof("The system's highest allowed clock is far below what the chip supports")
+            .proof("The highest speed the system allows is far below what the chip can do")
             .fix(Fix::guide(
                 "Lift the speed limit",
                 "up to full processor speed",
                 &[
                     "Use the original charger, plugged in directly.",
                     "Shut down completely, wait ten seconds, and start again.",
-                    "Check for a limit set by you: TLP, auto-cpufreq or cpupower on Linux, \"Maximum processor state\" in the power plan on Windows.",
+                    match c.snap.os {
+                        Os::Windows => "Check \"Maximum processor state\" in the advanced settings of your power plan.",
+                        _ => "Check for a limit you set yourself, with TLP, auto-cpufreq or cpupower.",
+                    },
                 ],
             )),
     )

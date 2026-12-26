@@ -257,7 +257,10 @@ fn gpu(c: &Ctx) -> Option<Hit> {
     };
     let hit = Hit::new(if busy >= 95.0 { High } else { Medium }, 80, headline);
     let hit = match top {
-        Some(a) => hit.app(a).proof(format!("{} alone uses {:.0}% of it", fmt::capital(a.name), share(a))).fix(c.quit(a)),
+        Some(a) => hit
+            .app(a)
+            .proof(format!("{} alone uses {:.0}% of it", fmt::capital(a.name), share(a)))
+            .fix(c.quit(a).map(|f| Fix { effect: format!("frees {:.0}% of the graphics chip", share(a)), ..f })),
         None => hit.proof("Measured by the graphics driver"),
     };
     Some(hit.proof("Windows, scrolling and video all wait for this chip").fix(Fix::guide(
