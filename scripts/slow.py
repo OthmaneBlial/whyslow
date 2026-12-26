@@ -144,8 +144,8 @@ if in_ci and linux:
         time.sleep(1)
         expect("stuck-io", "4 programs")
         subprocess.check_call(["sudo", "dmsetup", "resume", "whyslow-dead"])
-    subprocess.call(["sudo", "umount", mount])
-    subprocess.call(["sudo", "dmsetup", "remove", "whyslow-dead"])
+    subprocess.call(["sudo", "umount", "--lazy", mount])
+    subprocess.call(["sudo", "dmsetup", "remove", "--deferred", "whyslow-dead"])
     subprocess.call(["sudo", "losetup", "--detach", loop])
 
     # A network drive that hangs. bindfs plays the part, and everyone who looks at it has to wait.
@@ -172,5 +172,5 @@ if in_ci and linux:
     read = "head -c 600M /dev/zero > /big; sync; cat /big > /dev/null; /whyslow \"$@\""
     expect("container-limits", command=[*docker, "--memory", "300m", image, "bash", "-c", read, "bash"], noticed=False)
 
-shutil.rmtree(folder)
+shutil.rmtree(folder, ignore_errors=True)
 sys.exit(f"Not noticed: {', '.join(failed)}" if failed else 0)
