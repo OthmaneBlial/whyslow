@@ -98,8 +98,10 @@ fn quit(app: &str, main: &Target, all: &[Target], st: &Style) -> Result<bool> {
         return Ok(true);
     }
     let main_alive = running.iter().any(|t| t.pid == main.pid);
+    let mut asked: Vec<u32> = running.iter().map(|t| t.pid).collect();
     match if main_alive { ask_to_quit(main, &running) } else { Asked::NoWindow } {
-        Asked::Yes => {}
+        Asked::All => {}
+        Asked::Only(pids) => asked = pids,
         // Windows has no polite way to stop a program without a window.
         Asked::NoWindow if cfg!(windows) => {
             bad(st, format!("{} has no window to close, so it can only be stopped by force.", fmt::capital(app)));
@@ -135,6 +137,11 @@ fn quit(app: &str, main: &Target, all: &[Target], st: &Style) -> Result<bool> {
         good(st, format!("{} quit.", fmt::capital(app)));
         return Ok(true);
     }
+    if !left.iter().any(|t| asked.contains(&t.pid)) {
+        // Crash reporters and updaters take their time. They have nothing to save, and need no force.
+        good(st, format!("{} quit. Some of its helpers are still finishing.", fmt::capital(app)));
+        return Ok(true);
+    }
     bad(st, format!("{} is still running. It may be asking you to save something, so look at its window first.", fmt::capital(app)));
     force(app, all, st)
 }
@@ -160,7 +167,9 @@ fn force(app: &str, all: &[Target], st: &Style) -> Result<bool> {
 /// How the polite request went.
 #[allow(dead_code)] // Not every platform can refuse.
 enum Asked {
-    Yes,
+    All,
+    /// Those with a window. The others leave together with them.
+    Only(Vec<u32>),
     NoWindow,
     Refused,
 }
@@ -170,31 +179,31 @@ enum Asked {
 #[cfg(target_os = "macos")]
 fn ask_to_quit(_: &Target, all: &[&Target]) -> Asked {
     // Policy 2 means "no user interface": helpers, which leave together with their app.
-    const SCRIPT: &str = "ObjC.import('AppKit'); function run(pids) { let seen = 0, asked = 0; for (const pid of pids) { \
+    const SCRIPT: &str = "ObjC.import('AppKit'); function run(pids) { let seen = 0, asked = []; for (const pid of pids) { \
         const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(+pid); \
-        if (app.isNil() || app.activationPolicy === 2) continue; seen++; if (app.terminate) asked++; } \
-        return seen === 0 ? 'none' : asked > 0 ? 'asked' : 'refused'; }";
+        if (app.isNil() || app.activationPolicy === 2) continue; seen++; if (app.terminate) asked.push(pid); } \
+        return seen === 0 ? 'none' : asked.join(' '); }";
     let pids: Vec<String> = all.iter().map(|t| t.pid.to_string()).collect();
     let mut args = vec!["-l", "JavaScript", "-e", SCRIPT];
     args.extend(pids.iter().map(String::as_str));
     match crate::collect::run("/usr/bin/osascript", &args).unwrap_or_default().trim() {
-        "asked" => Asked::Yes,
         "none" => Asked::NoWindow,
-        _ => Asked::Refused,
+        "" => Asked::Refused,
+        pids => Asked::Only(pids.split(' ').filter_map(|p| p.parse().ok()).collect()),
     }
 }
 
 /// Without /F, taskkill sends the same message as clicking the X.
 #[cfg(windows)]
 fn ask_to_quit(_: &Target, all: &[&Target]) -> Asked {
-    // It fails for the processes without a window, which leave together with their app.
-    let asked = all.iter().filter(|t| signal(t, false)).count();
-    if asked > 0 { Asked::Yes } else { Asked::NoWindow }
+    // It fails for the processes without a window.
+    let asked: Vec<u32> = all.iter().filter(|t| signal(t, false)).map(|t| t.pid).collect();
+    if asked.is_empty() { Asked::NoWindow } else { Asked::Only(asked) }
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
 fn ask_to_quit(main: &Target, _: &[&Target]) -> Asked {
-    if signal(main, false) { Asked::Yes } else { Asked::NoWindow }
+    if signal(main, false) { Asked::All } else { Asked::NoWindow }
 }
 
 #[cfg(unix)]
