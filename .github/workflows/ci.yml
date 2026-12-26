@@ -52,9 +52,12 @@ jobs:
           $w --explain list > /dev/null
           $w completions bash > /dev/null
           $w man > /dev/null
+      - name: A pretend terminal for Windows
+        if: runner.os == 'Windows'
+        run: pip install --only-binary :all: pywinpty==3.1.2
       - name: Let it fix things
-        if: runner.os != 'Windows'
-        run: python3 scripts/e2e.py target/release/whyslow
+        shell: bash
+        run: python scripts/e2e.py target/release/whyslow$([[ $RUNNER_OS != Windows ]] || echo .exe)
       - name: Benchmark
         run: python scripts/benchmark.py
       - name: A busy disk is noticed

@@ -1,14 +1,31 @@
 """Lets whyslow really fix things, on a throwaway computer: python3 scripts/e2e.py target/release/whyslow
 
 Clears a cache in a temporary home folder everywhere. In CI it also quits a program that hoards
-memory and turns off a startup item. Needs macOS or Linux, for the pretend terminal.
+memory and turns off a startup item. On Windows the pretend terminal needs `pip install pywinpty`.
 """
-import json, os, pathlib, pty, re, select, subprocess, sys, tempfile, time
+import json, os, pathlib, queue, re, subprocess, sys, tempfile, threading, time
 
 whyslow = os.path.abspath(sys.argv[1])
 in_ci = os.environ.get("CI") == "true"
 mac = sys.platform == "darwin"
+windows = sys.platform == "win32"
 all_rules = [r["id"] for r in json.loads(subprocess.check_output([whyslow, "--explain", "list", "--json"]))]
+
+
+def open_terminal(command, env):
+    """Starts a command in a pretend terminal. Returns how to read from it, write to it and stop it."""
+    if windows:
+        from winpty import PtyProcess
+
+        p = PtyProcess.spawn(command, env=env, dimensions=(50, 200))
+        return lambda: p.read(65536), lambda text: p.write(text.replace("\n", "\r\n")), lambda: p.terminate(force=True)
+    import pty
+
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(command[0], command, env)
+    read = lambda: os.read(fd, 65536).decode(errors="replace")
+    return read, lambda text: os.write(fd, text.encode()), lambda: os.kill(pid, 9)
 
 
 def fix(rule, thresholds, answers, home=None):
@@ -18,31 +35,38 @@ def fix(rule, thresholds, answers, home=None):
     others = [r for r in all_rules if r != rule]
     text = f"[ignore]\nrules = {json.dumps(others)}\n[history]\nsave = false\n[thresholds]\n{thresholds}\n"
     pathlib.Path(config, "whyslow/config.toml").write_text(text)
-    if rule == "startup-bloat" and not mac:
+    if rule == "startup-bloat" and not mac and not windows:
         os.mkdir(f"{config}/autostart")
         pathlib.Path(config, "autostart/dummy.desktop").write_text("[Desktop Entry]\nName=Dummy\nExec=true\n")
     env = dict(os.environ, XDG_CONFIG_HOME=config, TERM="dumb", COLUMNS="200")
     if home:
-        env["HOME"] = home
-    pid, fd = pty.fork()
-    if pid == 0:
-        os.execve(whyslow, [whyslow, "--fix", "--plain"], env)
+        env["USERPROFILE" if windows else "HOME"] = home
+    read, write, stop = open_terminal([whyslow, "--fix", "--plain"], env)
+    pieces = queue.Queue()
+
+    def listen():
+        try:
+            while piece := read():
+                pieces.put(piece)
+        except (OSError, EOFError):
+            pass
+        pieces.put(None)
+
+    threading.Thread(target=listen, daemon=True).start()
     output, seen, deadline = "", 0, time.time() + 60
-    while time.time() < deadline:
-        if select.select([fd], [], [], 0.1)[0]:
-            try:
-                data = os.read(fd, 65536)
-            except OSError:
-                break
-            if not data:
-                break
-            output += data.decode(errors="replace")
+    while True:
+        try:
+            piece = pieces.get(timeout=max(0, deadline - time.time()))
+        except queue.Empty:
+            stop()
+            break
+        if piece is None:
+            break
+        # Windows moves the cursor instead of writing spaces, and sets the window title.
+        output += re.sub(r"\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[A-Za-z]", "", re.sub(r"\x1b\[\d*C", " ", piece))
         if answers and (found := re.search(answers[0][0], output[seen:], re.S)):
             seen += found.end()
-            os.write(fd, answers.pop(0)[1].encode())
-    else:
-        os.kill(pid, 9)
-    os.waitpid(pid, 0)
+            write(answers.pop(0)[1])
     print(output)
     assert not answers, f"whyslow never asked {answers[0][0]!r}"
     return config, output
@@ -50,7 +74,7 @@ def fix(rule, thresholds, answers, home=None):
 
 # A cache in a temporary home folder
 with tempfile.TemporaryDirectory() as home:
-    cache = pathlib.Path(home, "Library/Caches/pip" if mac else ".cache/pip")
+    cache = pathlib.Path(home, "Library/Caches/pip" if mac else "AppData/Local/pip/Cache" if windows else ".cache/pip")
     cache.mkdir(parents=True)
     (cache / "wheel").write_bytes(os.urandom(320_000_000))
     precious = pathlib.Path(home, "precious.txt")
@@ -65,11 +89,27 @@ if in_ci:
     script.write_text("import time\nhoard = bytearray(b'x') * 900_000_000\ntime.sleep(300)\n")
     dummies = [subprocess.Popen([sys.executable, script]) for _ in range(2)]
     time.sleep(3)
-    _, output = fix("memory-hog", "app_ram_percent = 5", [(r"Quit whyslow-dummy.*\[y/N\]", "y\n")])
+    answers = [(r"Quit whyslow-dummy.*\[y/N\]", "y\n")]
+    if windows:
+        answers.append((r"no window to close.*Force it to stop.*\[y/N\]", "y\n"))
+    _, output = fix("memory-hog", "app_ram_percent = 5", answers)
     assert all(d.wait(5) != 0 for d in dummies), "the program is still running"
     assert re.search(r"Freed 1\.\d GB of memory", output), "the memory did not come back"
 
-    if mac:
+    if windows:
+        # A program with a window gets the chance to say goodbye
+        window = script.with_name("whyslow-window.py")
+        window.write_text("import tkinter\nhoard = bytearray(b'x') * 1_800_000_000\ntkinter.Tk().mainloop()\n")
+        dummy = subprocess.Popen([sys.executable, window])
+        time.sleep(4)
+        fix("memory-hog", "app_ram_percent = 5", [(r"Quit whyslow-window.*\[y/N\]", "y\n")])
+        assert dummy.wait(5) == 0, "the window was not closed the polite way"
+
+    run_key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
+    if windows:
+        name = "whyslow.test"
+        subprocess.check_call(["reg", "add", run_key, "/v", name, "/d", "whyslow-test", "/f"])
+    elif mac:
         agent = pathlib.Path.home() / "Library/LaunchAgents/whyslow.test.plist"
         agent.parent.mkdir(exist_ok=True)
         keys = "<key>Label</key><string>whyslow.test</string><key>RunAtLoad</key><true/>"
@@ -81,7 +121,11 @@ if in_ci:
         name = "Dummy"
     # Only our own item is ever listed here, unless the CI image has some: then this fails instead of guessing.
     config, _ = fix("startup-bloat", "startup_items = 0", [(rf"1  {re.escape(name)}.*Numbers to turn off[^:]*:", "1\n"), (rf"Turn off {re.escape(name)}\?.*\[y/N\]", "y\n")])
-    if mac:
+    if windows:
+        approved = run_key.replace("Run", r"Explorer\StartupApproved\Run")
+        state = subprocess.check_output(["reg", "query", approved, "/v", name], text=True)
+        assert "0300000000" in state, state
+    elif mac:
         state = subprocess.check_output(["launchctl", "print-disabled", gui], text=True)
         assert re.search(r'"whyslow.test" => (disabled|true)', state), state
     else:

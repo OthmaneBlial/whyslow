@@ -6,6 +6,7 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 
 - Windows: notices a disk that can't keep up, swapping, and a processor that is held back by its firmware.
 - Windows: can turn off startup apps, with the same switch as Task Manager.
+- Windows: quitting asks every window of an app to close, and says so at once when a program has none.
 
 ## [0.1.0] - 2026-12-26
 

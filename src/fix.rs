@@ -231,6 +231,7 @@ pub fn quit(app: &App, snap: &Snapshot) -> Option<Fix> {
         Os::Linux => false,
     };
     let mut steps = vec![match has_window {
+        _ if snap.os == Os::Windows => format!("{name} is asked to close its windows, so it can ask you to save first."),
         false => format!("{name} gets a normal stop signal. Save your work in it first."),
         true => format!("{name} gets a normal quit request, so it can ask you to save first."),
     }];

@@ -100,6 +100,11 @@ fn quit(app: &str, main: &Target, all: &[Target], st: &Style) -> Result<bool> {
     let main_alive = running.iter().any(|t| t.pid == main.pid);
     match if main_alive { ask_to_quit(main, &running) } else { Asked::NoWindow } {
         Asked::Yes => {}
+        // Windows has no polite way to stop a program without a window.
+        Asked::NoWindow if cfg!(windows) => {
+            bad(st, format!("{} has no window to close, so it can only be stopped by force.", fmt::capital(app)));
+            return force(app, all, st);
+        }
         // Command-line programs have no quit menu. A stop signal is their normal way to end.
         Asked::NoWindow => still_running(all).into_iter().for_each(|t| {
             signal(t, false);
@@ -131,6 +136,10 @@ fn quit(app: &str, main: &Target, all: &[Target], st: &Style) -> Result<bool> {
         return Ok(true);
     }
     bad(st, format!("{} is still running. It may be asking you to save something, so look at its window first.", fmt::capital(app)));
+    force(app, all, st)
+}
+
+fn force(app: &str, all: &[Target], st: &Style) -> Result<bool> {
     if !confirm(&format!("Force it to stop? Unsaved work in {app} is lost."), st) {
         return Ok(false);
     }
@@ -177,8 +186,10 @@ fn ask_to_quit(_: &Target, all: &[&Target]) -> Asked {
 
 /// Without /F, taskkill sends the same message as clicking the X.
 #[cfg(windows)]
-fn ask_to_quit(main: &Target, _: &[&Target]) -> Asked {
-    if succeeds("taskkill", &["/PID", &main.pid.to_string()]) { Asked::Yes } else { Asked::NoWindow }
+fn ask_to_quit(_: &Target, all: &[&Target]) -> Asked {
+    // It fails for the processes without a window, which leave together with their app.
+    let asked = all.iter().filter(|t| signal(t, false)).count();
+    if asked > 0 { Asked::Yes } else { Asked::NoWindow }
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
