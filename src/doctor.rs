@@ -28,7 +28,9 @@ pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
     };
     line(Some(true), "System", crate::report::machine(snap, st));
     let own = snap.processes.iter().filter(|p| p.mine).count();
-    line(Some(!snap.processes.is_empty()), "Processes", format!("{} visible, {own} of them yours", snap.processes.len()));
+    // The first process of a container can be the only one, and whyslow leaves itself out.
+    let sees_processes = !snap.processes.is_empty() || std::process::id() == 1;
+    line(Some(sees_processes), "Processes", format!("{} visible, {own} of them yours", snap.processes.len()));
     line(Some(snap.memory.total > 0), "Memory", format!("{} total", crate::fmt::mem(snap.memory.total)));
     let measured = |v: bool| if v { Some(true) } else { None };
     let or_not = |v: bool| if v { "measured" } else { "not reported by this system" }.to_string();
@@ -59,7 +61,7 @@ pub fn run(snap: &Snapshot, took: Duration, st: &Style) -> bool {
     let saved = history::path().filter(|p| p.exists());
     line(measured(saved.is_some()), "Last run", saved.map_or("none saved yet".into(), |p| tidy(&p)));
     let fast = took < Duration::from_secs(3);
-    healthy &= fast && !snap.processes.is_empty() && snap.memory.total > 0;
+    healthy &= fast && sees_processes && snap.memory.total > 0;
     line(Some(fast), "Speed", format!("full diagnosis in {:.2} s (the goal is under 3 s)", took.as_secs_f64()));
     line(Some(true), "Network", "never used, except by --ai after you approve the exact text".into());
     if !snap.gaps.is_empty() {

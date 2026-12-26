@@ -67,7 +67,7 @@ jobs:
           set -eu
           try() {
             echo "::group::$1"
-            docker run --rm -v "$PWD/install.sh:/install.sh:ro" "$1" sh -euc "$2 sh /install.sh; ~/.local/bin/whyslow; ~/.local/bin/whyslow doctor"
+            docker run --rm -v "$PWD/install.sh:/install.sh:ro" "$1" sh -euc "$2 sh /install.sh; ~/.local/bin/whyslow; ~/.local/bin/whyslow doctor; echo"
             echo "::endgroup::"
           }
           try alpine ""
