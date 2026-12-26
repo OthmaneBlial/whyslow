@@ -39,8 +39,7 @@ jobs:
         run: |
           set -eu
           w=./target/release/whyslow
-          time $w --version
-          time $w
+          $w
           $w doctor
           $w --dry-run
           $w --json > report.json
@@ -52,6 +51,8 @@ jobs:
           $w --explain list > /dev/null
           $w completions bash > /dev/null
           $w man > /dev/null
+      - name: Benchmark
+        run: python scripts/benchmark.py
       - name: The system disk is recognised
         if: runner.os == 'Linux'
         run: ./target/release/whyslow --snapshot | jq -e '.disks[0].busy != null'

@@ -3,6 +3,8 @@
 import os, statistics, subprocess, sys, time
 
 whyslow = sys.argv[1] if len(sys.argv) > 1 else "target/release/whyslow"
+if os.name == "nt" and not whyslow.endswith(".exe"):
+    whyslow = os.path.normpath(whyslow) + ".exe"
 
 
 def run(args):

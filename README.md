@@ -137,7 +137,7 @@ If you like watching processes, keep btop. It's lovely. Run whyslow when you wan
 
 **Where does the score come from?** Each cause takes away part of the speed that is left: 70% for a critical one, 5% for a small one, and less when whyslow is less sure. What is missing at the end is the score.
 
-**Does it use a language model?** No. The diagnosis comes from plain rules with fixed thresholds that you can read, test and change. `--ai` is an optional second opinion from a model you run or pay for yourself.
+**Does it use a language model?** No. The diagnosis comes from plain rules with fixed thresholds that you can read, test and change. `--ai` is an optional second opinion from a model you run or pay for yourself. The code itself was written with Claude Code, which you can see in the commit history, and [DECISIONS.md](DECISIONS.md) says why things are the way they are.
 
 **How fast is it?** It watches your computer for one second and needs about 0.2 seconds of processor time to do it. Details are in [BENCHMARKS.md](docs/BENCHMARKS.md).
 

@@ -55,7 +55,7 @@ fn spinning(c: &Ctx) -> Option<Hit> {
 ```
 
 1. Put both in the file for its area in `src/rules/`.
-2. Add a line to `CASES` in `tests/rules.rs` that breaks a healthy machine in exactly this way. The tests check that your rule speaks up there and stays quiet everywhere else.
+2. Add a line to `CASES` in `tests/rules.rs` that breaks a healthy machine in exactly this way. The tests check that your rule comes out on top there and stays quiet on healthy machines.
 3. Run `INSTA_UPDATE=always cargo test`, look at the changed files in `tests/snapshots`, then run `scripts/check.sh`.
 4. Run `cargo build --release && node scripts/build-site.mjs` to update the website and `docs/RULES.md`. No Node? Leave this step to us and say so in the pull request.
 
@@ -80,4 +80,4 @@ Please ask before adding one. Every dependency has to earn its place in [DECISIO
 
 ## Pull requests
 
-Small ones are read faster. Describe what you saw on a real computer, and paste the output of whyslow if it changed. By contributing you agree that your work is published under the [MIT licence](LICENSE), and to follow the [code of conduct](CODE_OF_CONDUCT.md).
+Small ones are read faster. Describe what you saw on a real computer, and paste the output of whyslow if it changed. AI tools are welcome here, whyslow was built with one. You are still the author: test what you send, and be able to explain it. By contributing you agree that your work is published under the [MIT licence](LICENSE), and to follow the [code of conduct](CODE_OF_CONDUCT.md).
