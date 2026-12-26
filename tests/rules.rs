@@ -291,6 +291,15 @@ fn the_terminal_we_run_in_is_never_offered_for_quitting() {
 }
 
 #[test]
+fn a_path_cannot_add_commands_to_the_advice() {
+    let mut s = healthy(Os::Linux);
+    s.disks.push(Disk { mount: "/mnt/a'; reboot; '".into(), fs: "fuse.x".into(), silent: true, ..Default::default() });
+    let causes = run(&s);
+    let steps = &causes[0].fix.as_ref().unwrap().steps;
+    assert!(steps.iter().any(|step| step.ends_with(r"umount -l '/mnt/a'\''; reboot; '\'''")), "{steps:?}");
+}
+
+#[test]
 fn ignore_lists_and_thresholds_work() {
     let mut cfg = Config::default();
     cfg.ignore.apps = vec!["chrome".into()];

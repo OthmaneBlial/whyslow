@@ -26,6 +26,7 @@ The question this time: does it also work with the real thing? Until now, progra
 | medium | The file cache of ZFS and of containers counted as used memory. | Fixed. |
 | medium | Tabs of Firefox were only counted on Linux. | Fixed. |
 | medium | A cause that whyslow may not fix, like a system program that uses too much, ended without advice. | Fixed. It says what you can do. |
+| medium | The advice for a dead network drive contains a command to paste, and a path with a quote in it could have added a second command. | Fixed before it was released, with a test. |
 | low | Odd sentences in rare cases: "Launchd uses 20 MB and you're swapping 0 KB", "Restart launchd", "1 programs want to run on 8 cores". | Fixed, after reading the text of all 42 rules on all three systems. |
 
 Every way to install v0.1.1 was tried again on fresh Linux and Windows machines, and the installer also on Alpine, Fedora, Debian, Rocky Linux 8 and openSUSE.
