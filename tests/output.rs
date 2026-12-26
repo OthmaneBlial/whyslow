@@ -63,6 +63,7 @@ fn whyslow(args: &[&str]) -> (bool, String, String) {
         .env("XDG_CONFIG_HOME", &empty)
         .env("XDG_STATE_HOME", &empty)
         .env("LOCALAPPDATA", &empty)
+        .env("COLUMNS", "80")
         .output()
         .unwrap();
     (out.status.success(), String::from_utf8(out.stdout).unwrap().replace("\r\n", "\n"), String::from_utf8(out.stderr).unwrap())

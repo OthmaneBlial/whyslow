@@ -76,7 +76,8 @@ impl Style {
     }
 
     pub fn detect(plain: bool, when: When) -> Style {
-        let width = ratatui::crossterm::terminal::size().map_or(80, |(w, _)| w as usize).clamp(48, 100);
+        let wanted = std::env::var("COLUMNS").ok().and_then(|c| c.parse().ok());
+        let width = wanted.or(ratatui::crossterm::terminal::size().ok().map(|(w, _)| w as usize)).unwrap_or(80).clamp(48, 100);
         if plain {
             return Style::plain(width);
         }
