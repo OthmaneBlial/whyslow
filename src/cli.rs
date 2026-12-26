@@ -118,7 +118,7 @@ pub fn run() -> Result<()> {
         Some(Command::Man) => return Ok(clap_mangen::Man::new(Cli::command()).render(&mut std::io::stdout())?),
         Some(Command::Doctor) => {
             let start = Instant::now();
-            let snap = measure(&cli, &style);
+            let snap = measure(&cli, &Config::default(), &style);
             if !doctor::run(&snap, start.elapsed(), &style) {
                 std::process::exit(1);
             }
@@ -139,7 +139,7 @@ pub fn run() -> Result<()> {
     let (mut snap, source) = match &cli.replay {
         Some(path) => (history::load(path)?, Source::File),
         None if cli.demo => (demo::tired(), Source::Demo),
-        None => (measure(&cli, &style), Source::Live),
+        None => (measure(&cli, &cfg, &style), Source::Live),
     };
     if let Some(last) = last.as_ref().filter(|_| source == Source::Live) {
         history::add_growth(&mut snap, last);
@@ -206,13 +206,14 @@ fn print(text: &str) -> Result<()> {
     }
 }
 
-fn measure(cli: &Cli, st: &Style) -> Snapshot {
-    let show = std::io::stderr().is_terminal() && std::io::stdout().is_terminal();
+fn measure(cli: &Cli, cfg: &Config, st: &Style) -> Snapshot {
+    // The line is erased again with cursor codes, which --plain promises not to print.
+    let show = !st.ascii && std::io::stderr().is_terminal() && std::io::stdout().is_terminal();
     if show {
         let what = if cli.deep { "Watching your computer for 5 seconds..." } else { "Watching your computer for a second..." };
         eprint!("\n  {}", st.dim(what));
     }
-    let snap = Collector::new().snapshot(Duration::from_secs(if cli.deep { 5 } else { 1 }));
+    let snap = Collector::new(cfg).snapshot(Duration::from_secs(if cli.deep { 5 } else { 1 }));
     if show {
         // Clear the line and go back up, so the report starts where the message was.
         eprint!("\r{}\r\x1b[1A", " ".repeat(44));
@@ -288,7 +289,7 @@ fn fixes(cli: &Cli, cfg: &Config, d: &Diagnosis, source: Source, st: &Style) -> 
         println!();
     }
     if !fixed.is_empty() {
-        let after = if source == Source::Demo { demo::after(&fixed) } else { measure(cli, st) };
+        let after = if source == Source::Demo { demo::after(&fixed) } else { measure(cli, cfg, st) };
         print(&history::render(d, &Diagnosis::new(after, cfg), st))?;
     }
     Ok(())

@@ -11,4 +11,8 @@ expression: "report::render(&d, &Style::plain(80), false)"
   It isn't slow right now. If a website feels slow, blame the website. If it
   comes and goes, keep `whyslow --watch` open and catch it in the act.
 
+  Biggest apps           memory   of a core
+  Firefox                1.4 GB         12%
+  Thunderbird            420 MB          0%
+
   Checked 42 rules in 1.0 s. Nothing left this computer.

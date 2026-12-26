@@ -73,16 +73,13 @@ fn startup() -> Vec<StartupItem> {
     // SAFETY: getuid cannot fail.
     let gui = format!("gui/{}", unsafe { libc::getuid() });
     let agents = home_dir().map(|h| h.join("Library/LaunchAgents"));
-    let look = |(name, agent): (String, bool)| {
-        let text = run("/bin/launchctl", &["print", &format!("{}/{name}", if agent { &gui } else { "system" })])?;
-        starts_by_itself(&text).then(|| {
-            let own = agents.as_ref().map(|d| d.join(format!("{name}.plist"))).filter(|p| agent && p.exists());
-            StartupItem {
-                kind: if agent { StartupKind::LaunchAgent } else { StartupKind::LaunchDaemon },
-                mine: own.is_some(),
-                source: own.map(|p| p.display().to_string()).unwrap_or_default(),
-                name,
-            }
+    let look = |(label, agent): (String, bool)| {
+        let text = run("/bin/launchctl", &["print", &format!("{}/{label}", if agent { &gui } else { "system" })])?;
+        starts_by_itself(&text).then(|| StartupItem {
+            name: job_name(&text, &label),
+            kind: if agent { StartupKind::LaunchAgent } else { StartupKind::LaunchDaemon },
+            mine: agent && agents.as_ref().is_some_and(|d| d.join(format!("{label}.plist")).exists()),
+            source: label,
         })
     };
     let mut items: Vec<StartupItem> = std::thread::scope(|s| {
@@ -93,9 +90,19 @@ fn startup() -> Vec<StartupItem> {
     items
 }
 
+fn job_field<'a>(text: &'a str, name: &str) -> &'a str {
+    text.lines().find_map(|l| l.trim().strip_prefix(name)?.strip_prefix(" = ")).unwrap_or("")
+}
+
+/// The app a job belongs to. Its label, like "com.example.helper", only if there is nothing better.
+fn job_name(text: &str, label: &str) -> String {
+    let app = apps::bundle_name(job_field(text, "program")).or_else(|| job_field(text, "parent bundle identifier").rsplit('.').next());
+    app.filter(|a| !a.is_empty()).unwrap_or(label).to_string()
+}
+
 /// Reads `launchctl print`. Many jobs are only registered, and run when something asks for them.
 fn starts_by_itself(text: &str) -> bool {
-    let field = |name: &str| text.lines().find_map(|l| l.trim().strip_prefix(name)?.strip_prefix(" = ")).unwrap_or("");
+    let field = |name: &str| job_field(text, name);
     let login_item = field("managed_by") == "com.apple.xpc.ServiceManagement" && field("type") == "Submitted";
     let always = field("properties").split(" | ").any(|p| matches!(p, "runatload" | "keepalive"));
     !field("path").starts_with("/System/") && (login_item || always)
@@ -253,6 +260,9 @@ mod tests {
             "LaunchAgent",
             "\tproperties = keepalive | runatload | inferred program"
         )));
+        assert_eq!(job_name("\tprogram = /Applications/One.app/Contents/Two.app/x\n", "a.b.c"), "One");
+        assert_eq!(job_name("\tparent bundle identifier = com.example.Drive\n", "a.b.c"), "Drive");
+        assert_eq!(job_name("\tprogram = /opt/homebrew/bin/node\n", "a.b.c"), "a.b.c");
         assert!(starts_by_itself(&job("(submitted by smd.342)", "Submitted", "\tmanaged_by = com.apple.xpc.ServiceManagement")));
         assert!(!starts_by_itself(&job("/Library/LaunchDaemons/x.plist", "LaunchDaemon", "\tproperties = managed LWCR | has LWCR")));
         assert!(!starts_by_itself(&job("/System/Library/LaunchAgents/x.plist", "LaunchAgent", "\tproperties = runatload")));

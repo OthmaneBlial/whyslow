@@ -44,6 +44,16 @@ pub fn render(d: &Diagnosis, st: &Style, roast: bool) -> String {
         for l in wrap(not_slow(d), st.width - 4) {
             line(st.paint(Color::Mint, l));
         }
+        let apps = apps::group(&d.snap);
+        let apps: Vec<_> = apps.iter().filter(|a| a.mem >= 100 * MB).take(5).collect();
+        if !apps.is_empty() {
+            line(String::new());
+            line(st.dim(format!("{:<20}{:>9}{:>12}", "Biggest apps", "memory", "of a core")));
+        }
+        for a in apps {
+            let (name, cpu) = (format!("{:<20.20}", a.name), format!("{:>11.0}%", a.cpu));
+            line(format!("{}{:>9}{}", st.paint(Color::Cream, name), fmt::mem(a.mem), st.dim(cpu)));
+        }
     } else {
         line(st.dim("Slow because:"));
     }

@@ -250,7 +250,7 @@ fn measure(cfg: Config, demo_mode: bool) -> Receiver<Diagnosis> {
     // A rendezvous channel: while the screen is paused, measuring stops too.
     let (tx, rx) = sync_channel(0);
     std::thread::spawn(move || {
-        let mut collector = (!demo_mode).then(Collector::new);
+        let mut collector = (!demo_mode).then(|| Collector::new(&cfg));
         let mut past: VecDeque<(Instant, MemoryByPid)> = VecDeque::new();
         for tick in 0u32.. {
             let mut snap = match &mut collector {

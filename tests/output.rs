@@ -29,7 +29,10 @@ fn roast() {
 
 #[test]
 fn report_for_a_healthy_computer() {
-    let d = Diagnosis::new(demo::healthy(Os::Linux), &Config::default());
+    let mut s = demo::healthy(Os::Linux);
+    demo::add_app(&mut s, "Firefox", 1400, 6, 12.0);
+    demo::add_app(&mut s, "Thunderbird", 420, 0, 1.0);
+    let d = Diagnosis::new(s, &Config::default());
     insta::assert_snapshot!(report::render(&d, &Style::plain(80), false));
 }
 

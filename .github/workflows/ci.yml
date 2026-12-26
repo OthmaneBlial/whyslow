@@ -52,6 +52,9 @@ jobs:
           $w --explain list > /dev/null
           $w completions bash > /dev/null
           $w man > /dev/null
+      - name: Let it fix things
+        if: runner.os != 'Windows'
+        run: python3 scripts/e2e.py target/release/whyslow
       - name: Benchmark
         run: python scripts/benchmark.py
       - name: The system disk is recognised

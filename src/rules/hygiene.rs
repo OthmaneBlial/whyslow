@@ -99,7 +99,9 @@ fn startup(c: &Ctx) -> Option<Hit> {
         return None;
     }
     let mine: Vec<StartupItem> = items.iter().filter(|i| i.mine).cloned().collect();
-    let names: Vec<String> = items.iter().take(4).map(|i| i.name.clone()).collect();
+    let mut names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+    names.dedup();
+    names.truncate(4);
     let steps = match c.snap.os {
         Os::Macos => &["System Settings > General > Login Items & Extensions lists the rest."][..],
         Os::Windows => &["Settings > Apps > Startup lists them all, with their impact."][..],

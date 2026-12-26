@@ -108,8 +108,16 @@ fn quit(app: &str, main: &Target, all: &[Target], st: &Style) -> Result<bool> {
     print!("  {}", st.dim(format!("Waiting for {app} to finish...")));
     let _ = std::io::stdout().flush();
     let start = Instant::now();
+    // Linux asks the main process first, so that it can close its helpers in order. Then the rest gets the signal too.
+    let mut rest_asked = !cfg!(target_os = "linux");
     while start.elapsed() < PATIENCE && !still_running(all).is_empty() {
         std::thread::sleep(Duration::from_millis(200));
+        if !rest_asked && start.elapsed() > Duration::from_secs(3) {
+            rest_asked = true;
+            for t in still_running(all) {
+                signal(t, false);
+            }
+        }
     }
     println!();
     let left = still_running(all);
@@ -253,7 +261,8 @@ fn empty_folder(dir: &Path) -> usize {
 fn disable_startup(items: &[StartupItem], st: &Style) -> Result<bool> {
     println!();
     for (i, item) in items.iter().enumerate() {
-        println!("    {}  {}", st.bold(Color::Marmalade, format!("{:>2}", i + 1)), item.name);
+        let detail = if item.source == item.name { "" } else { &item.source };
+        println!("    {}  {}  {}", st.bold(Color::Marmalade, format!("{:>2}", i + 1)), item.name, st.dim(detail));
     }
     print!("\n  {} ", st.bold(Color::Cream, "Numbers to turn off, like 1 4 7 (Enter for none):"));
     let _ = std::io::stdout().flush();
@@ -297,7 +306,7 @@ fn turn_off(item: &StartupItem) -> Option<String> {
         #[cfg(unix)]
         StartupKind::LaunchAgent => {
             // SAFETY: getuid cannot fail.
-            let service = format!("gui/{}/{}", unsafe { libc::getuid() }, item.name);
+            let service = format!("gui/{}/{}", unsafe { libc::getuid() }, item.source);
             succeeds("/bin/launchctl", &["disable", &service]).then(|| format!("launchctl enable {service}"))
         }
         StartupKind::SystemdUser => {

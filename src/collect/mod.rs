@@ -17,6 +17,7 @@ mod platform;
 mod platform;
 
 use crate::apps;
+use crate::config::Config;
 use crate::snapshot::*;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -103,16 +104,27 @@ pub struct Collector {
     /// The end of the previous look is the start of the next one.
     last: Option<Sample>,
     caches: Option<(Instant, Vec<Cache>)>,
+    /// Look for caches to clean when the disk is fuller than this.
+    disk_percent: f64,
 }
 
 impl Collector {
-    pub fn new() -> Self {
+    pub fn new(cfg: &Config) -> Self {
         let facts = std::thread::spawn(platform::facts);
         let mut sys = System::new().unwrap_or_else(|_| unreachable!("sysinfo supports every platform we compile for"));
         sys.refresh_cpu_list(CpuRefreshKind::nothing().with_usage());
         let disks = Disks::new_with_refreshed_list().unwrap_or_else(|_| Disks::new().expect("empty disk list"));
         let nets = Networks::new_with_refreshed_list().unwrap_or_else(|_| Networks::new().expect("empty network list"));
-        Collector { sys, disks, nets, facts: facts.join().unwrap_or_default(), facts_at: Instant::now(), last: None, caches: None }
+        Collector {
+            sys,
+            disks,
+            nets,
+            facts: facts.join().unwrap_or_default(),
+            facts_at: Instant::now(),
+            last: None,
+            caches: None,
+            disk_percent: cfg.thresholds.disk_percent.min(85.0),
+        }
     }
 
     fn sample(&mut self) -> Sample {
@@ -191,7 +203,7 @@ impl Collector {
         if gpu > 0.0 || cfg!(target_os = "macos") {
             snap.gpu = Some(gpu.min(100.0));
         }
-        let low = snap.system_disk().is_some_and(|d| d.used_pct() > 85.0 || d.free < 20 * GB);
+        let low = snap.system_disk().is_some_and(|d| d.used_pct() as f64 > self.disk_percent || d.free < 20 * GB);
         if low {
             // Walking through big folders is real work, so the live view does it rarely.
             if self.caches.as_ref().is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(120)) {
@@ -262,12 +274,6 @@ impl Collector {
             _ => vec![],
         };
         net
-    }
-}
-
-impl Default for Collector {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

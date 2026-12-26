@@ -8,7 +8,6 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 
 | Severity | Finding |
 | --- | --- |
-| low | Startup items are listed by their technical name on macOS (`com.microsoft.update.agent`). |
 | low | Windows always gets the colours for a dark terminal. |
 | low | Nobody has run whyslow on a physical Linux or Windows computer yet. CI runs it on real, but virtual, machines. |
 
@@ -38,6 +37,8 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 | medium | The snail in the README was almost white on white. | Fixed, with a dark body for light pages. |
 | low | The live view picture showed one severity in two colours. | Fixed. It was the script that draws the picture. |
 | low | Long headlines in the live view stopped in the middle of a word. | Fixed. |
+| medium | On a healthy computer whyslow had almost nothing to say, and most first runs happen on healthy computers. | Fixed. It now shows the biggest apps, with all their processes added up. |
+| low | Startup items were listed by their technical name on macOS (`com.microsoft.update.agent`). | Fixed. They have the name of their app. |
 | low | "One 3 MB file" is only true on macOS. | Reworded. It is 3 to 4 MB. |
 
 ### Lighthouse
