@@ -291,6 +291,18 @@ fn the_terminal_we_run_in_is_never_offered_for_quitting() {
 }
 
 #[test]
+fn safari_can_be_quit_although_it_lives_in_a_system_folder() {
+    let mut s = healthy(Os::Macos);
+    let page = "/System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent";
+    let app = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari";
+    add(&mut s, "Safari", app, 500, 1.0);
+    (0..12).for_each(|_| {
+        add(&mut s, "com.apple.WebKit.WebContent", page, 700, 1.0);
+    });
+    assert!(run(&s).iter().any(|c| c.fix.as_ref().is_some_and(|f| f.label == "Quit Safari")));
+}
+
+#[test]
 fn a_path_cannot_add_commands_to_the_advice() {
     let mut s = healthy(Os::Linux);
     s.disks.push(Disk { mount: "/mnt/a'; reboot; '".into(), fs: "fuse.x".into(), silent: true, ..Default::default() });

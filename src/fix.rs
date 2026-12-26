@@ -196,7 +196,7 @@ const TERMINALS: &[&str] = &[
 pub fn is_protected(app: &App, host_apps: &[String]) -> bool {
     let system_path = |p: &Proc| {
         let e = &p.exe;
-        (e.starts_with("/System/") && !e.starts_with("/System/Applications/") && !e.contains("com.apple.WebKit"))
+        (e.starts_with("/System/") && !e.starts_with("/System/Applications/"))
             || ["/usr/libexec/", "/usr/sbin/", "/sbin/"].iter().any(|d| e.starts_with(d))
             || e.to_lowercase().contains(r":\windows\")
     };
@@ -207,7 +207,8 @@ pub fn is_protected(app: &App, host_apps: &[String]) -> bool {
             let n = p.name.to_lowercase();
             let n = n.strip_suffix(".exe").unwrap_or(&n);
             let listed = PROTECTED.iter().chain(TERMINALS).any(|known| *known == n || crate::apps::cut_off(known, n));
-            p.pid <= 1 || listed || system_path(p)
+            // Safari lives in a system folder, and is still an app like any other.
+            p.pid <= 1 || listed || (app.kind != Kind::Browser && system_path(p))
         })
 }
 

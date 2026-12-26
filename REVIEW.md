@@ -23,6 +23,7 @@ The question this time: does it also work with the real thing? Until now, progra
 | medium | On Linux, starting a big app looked like "something starts 133 programs per second", because the kernel counts threads too. | Fixed. Only what starts and ends counts. |
 | medium | On Linux, programs that read from a slow disk were called frozen. | Fixed. Frozen means no progress at all between two looks. |
 | medium | On a Mac, Chrome quit as asked, but whyslow said it was still running and offered force, because Google's updater and crash reporter needed longer. | Fixed. Only the processes with windows decide. |
+| medium | On a Mac, whyslow never offered to quit Safari, because it lives in a system folder. | Fixed, and tested with the real Safari. |
 | medium | On a Mac, web pages inside other apps were counted as Safari, even when Safari wasn't running. | Fixed. macOS knows which app they belong to. |
 | medium | The file cache of ZFS and of containers counted as used memory. | Fixed. |
 | medium | Tabs of Firefox were only counted on Linux. | Fixed. |

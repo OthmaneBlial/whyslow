@@ -4,14 +4,15 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 
 ## [Unreleased]
 
-## [0.1.2] - 2026-12-26
+## [0.1.3] - 2026-12-26
 
-Tested with real browsers, which showed how much a stand-in can hide.
+Tested with real browsers, which showed how much a stand-in can hide. Version 0.1.2 was never published.
 
 **Browsers**
 
 - Linux: tabs of Chrome and its relatives are counted. whyslow found none before, because these browsers rewrite their command line, and so it also missed apps that are secretly browsers.
 - macOS: tabs of Chrome 159 and later are counted. Its helpers have a new name.
+- macOS: whyslow can offer to quit Safari. It took it for a part of the system before.
 - macOS: Safari is no longer blamed for web pages that other apps show.
 - macOS and Windows: tabs of Firefox are counted too.
 - macOS and Windows: an app has quit when its windows are gone. A crash reporter that takes longer no longer leads to the question about force.
