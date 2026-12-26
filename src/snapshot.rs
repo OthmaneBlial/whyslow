@@ -303,7 +303,7 @@ impl Snapshot {
 }
 
 /// Control characters, and the ones that change the direction of the text after them.
-fn unprintable(c: char) -> bool {
+pub(crate) fn unprintable(c: char) -> bool {
     c.is_control() || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 

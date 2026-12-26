@@ -170,6 +170,27 @@ const KNOWN: &[(&str, Kind, &[&str])] = {
                 "copilot-language-server*",
             ],
         ),
+        (
+            "Windows itself",
+            Other,
+            &[
+                "svchost",
+                "system",
+                "registry",
+                "smss",
+                "csrss",
+                "wininit",
+                "winlogon",
+                "services",
+                "lsass",
+                "fontdrvhost",
+                "sihost",
+                "taskhostw",
+                "audiodg",
+                "runtimebroker",
+            ],
+        ),
+        ("compressed memory", Other, &["memcompression", "memory compression"]),
         ("the system log", Logger, &["syslogd", "logd", "systemd-journald", "rsyslogd", "syslog-ng"]),
         (
             "the window manager",
@@ -390,6 +411,7 @@ mod tests {
         assert_eq!(app_name("chrome.exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe", None), "Chrome");
         assert_eq!(app_name("Isolated Web Co", "/usr/lib/firefox/firefox", None), "Firefox");
         assert_eq!(app_name("msedgewebview2.exe", "", None), "Edge WebView2");
+        assert_eq!(app_name("svchost.exe", r"C:\Windows\System32\svchost.exe", None), "Windows itself");
         assert_eq!(app_name("-zsh", "-zsh", None), "zsh");
     }
 

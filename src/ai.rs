@@ -7,6 +7,7 @@ use crate::act::confirm;
 use crate::config::Ai;
 use crate::report;
 use crate::score::Diagnosis;
+use crate::snapshot::unprintable;
 use crate::style::{Color, Style, wrap};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -52,7 +53,8 @@ pub fn ask(d: &Diagnosis, ai: Option<&Ai>, st: &Style) -> Result<()> {
         println!("  {}", st.dim("Nothing was sent."));
         return Ok(());
     }
-    let answer = post(&ai.url, key.as_deref(), &payload)?;
+    // The answer comes from outside, so it must not control the terminal either.
+    let answer = post(&ai.url, key.as_deref(), &payload)?.replace(|c| c != '\n' && unprintable(c), "");
     println!();
     for paragraph in answer.lines() {
         for l in wrap(paragraph, st.width - 4) {
@@ -97,7 +99,7 @@ fn post(url: &str, key: Option<&str>, payload: &Value) -> Result<String> {
         return Ok(text.trim().to_string());
     }
     let error = body["error"]["message"].as_str().or(body["error"].as_str()).unwrap_or("no answer in the response");
-    bail!("the ai endpoint said: {error}")
+    bail!("the ai endpoint said: {}", error.replace(unprintable, " "))
 }
 
 /// Quotes a value for a curl config file.

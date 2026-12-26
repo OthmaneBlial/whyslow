@@ -135,8 +135,10 @@ fn capped(c: &Ctx) -> Option<Hit> {
     if c.snap.power.saver == Some(true) {
         return None;
     }
+    // On Windows it is an average that also dips for harmless reasons.
+    let (severity, confidence) = if c.snap.os == Os::Windows { (Medium, 60) } else { (High, 80) };
     Some(
-        Hit::new(High, 80, format!("Your processor is held at {cap:.0}% of its full speed"))
+        Hit::new(severity, confidence, format!("Your processor is held at {cap:.0}% of its full speed"))
             .proof("The system's highest allowed clock is far below what the chip supports")
             .fix(Fix::guide(
                 "Lift the speed limit",
