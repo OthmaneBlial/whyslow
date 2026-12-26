@@ -1,6 +1,6 @@
 # Maintainer: Othmane BLIAL <https://github.com/OthmaneBlial>
 pkgname=whyslow-bin
-pkgver=0.1.1
+pkgver=0.1.3
 pkgrel=1
 pkgdesc="Explains in plain English why your computer is slow"
 arch=('x86_64' 'aarch64')
@@ -10,8 +10,8 @@ provides=('whyslow')
 conflicts=('whyslow')
 source_x86_64=("$pkgname-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/whyslow-x86_64-unknown-linux-musl.tar.gz")
 source_aarch64=("$pkgname-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/whyslow-aarch64-unknown-linux-musl.tar.gz")
-sha256sums_x86_64=('f0d2639eb20f2cc03627d0cfad18dae67727cc8a322b00f152000cac5b5f8690')
-sha256sums_aarch64=('5b7f9abdd67ad4a9d9b370cdd6b2cadb85c7dcd5431f5150bd15dcec3da9f713')
+sha256sums_x86_64=('7f7f9b7faa8519df0067e7ed5f95bc11bf24491faeb726677d5e5b1fb005d6ae')
+sha256sums_aarch64=('278defe9fd2a4238d702d7b961d4de150960b64effdcabbca1066a65c6c81ef1')
 
 package() {
   cd "whyslow-$CARCH-unknown-linux-musl"

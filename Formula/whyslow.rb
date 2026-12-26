@@ -5,23 +5,23 @@ class Whyslow < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.1/whyslow-aarch64-apple-darwin.tar.gz"
-      sha256 "1109721eef32c847454ddda9eb550affd0a03aee01fce28bdc0f02290979707f"
+      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.3/whyslow-aarch64-apple-darwin.tar.gz"
+      sha256 "431eb4e9b508a979da74b3d77e9fb1bf6a35b3bacb48759d87d8054c796bbb6d"
     end
     on_intel do
-      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.1/whyslow-x86_64-apple-darwin.tar.gz"
-      sha256 "bbebd52d3f9a5820d61770f86dcfd16abeb87681317ec8c55c89d0e9835b0308"
+      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.3/whyslow-x86_64-apple-darwin.tar.gz"
+      sha256 "3ce516801a4794733e5709dc76253b3f041d37c4b4987f8bd608ac2187fb932c"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.1/whyslow-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "5b7f9abdd67ad4a9d9b370cdd6b2cadb85c7dcd5431f5150bd15dcec3da9f713"
+      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.3/whyslow-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "278defe9fd2a4238d702d7b961d4de150960b64effdcabbca1066a65c6c81ef1"
     end
     on_intel do
-      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.1/whyslow-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "f0d2639eb20f2cc03627d0cfad18dae67727cc8a322b00f152000cac5b5f8690"
+      url "https://github.com/OthmaneBlial/whyslow/releases/download/v0.1.3/whyslow-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "7f7f9b7faa8519df0067e7ed5f95bc11bf24491faeb726677d5e5b1fb005d6ae"
     end
   end
 
