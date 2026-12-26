@@ -1,0 +1,16 @@
+name: Idea
+description: A new rule, a better sentence, a missing feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which slow computer would this have helped?
+      description: A real situation is worth more than a feature list.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: For a new rule, what could whyslow measure, and what should it say?

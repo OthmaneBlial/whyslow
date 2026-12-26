@@ -1,0 +1,25 @@
+name: whyslow missed the cause, or got it wrong
+description: My computer was slow and the diagnosis didn't explain it
+labels: [rules]
+body:
+  - type: textarea
+    id: slow
+    attributes:
+      label: What was slow, and what turned out to be the reason?
+      description: If you don't know the reason, describe what it felt like and what you were doing.
+      placeholder: Every window took seconds to open. It was the VPN client scanning every file.
+    validations:
+      required: true
+  - type: textarea
+    id: snapshot
+    attributes:
+      label: Snapshot
+      description: |
+        Run `whyslow --snapshot --share > slow.json` while it is slow, and drop the file here.
+        User names, file names and lesser-known apps are replaced, but please look through it before you post it.
+  - type: textarea
+    id: report
+    attributes:
+      label: What did whyslow say?
+      description: The output of `whyslow --share` or `whyslow --plain`.
+      render: text
