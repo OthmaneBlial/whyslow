@@ -1,7 +1,6 @@
 class Whyslow < Formula
   desc "Explains in plain English why your computer is slow"
   homepage "https://othmaneblial.github.io/whyslow/"
-  version "0.1.0"
   license "MIT"
 
   on_macos do

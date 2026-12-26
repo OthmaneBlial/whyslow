@@ -40,7 +40,6 @@ cat > Formula/whyslow.rb <<RUBY
 class Whyslow < Formula
   desc "$about"
   homepage "https://othmaneblial.github.io/whyslow/"
-  version "$version"
   license "MIT"
 
   on_macos do
