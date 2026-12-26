@@ -224,6 +224,7 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
                 exe: p.exe().map(|e| e.display().to_string()).unwrap_or_default(),
                 script: apps::is_interpreter(&name).then(|| apps::script_name(&cmd)).flatten(),
                 renderer: apps::is_tab(&cmd),
+                owner: None,
                 name,
                 mem: p.memory() + kilobytes(&status, "VmSwap:"),
                 shared,

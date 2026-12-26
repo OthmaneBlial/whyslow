@@ -36,7 +36,7 @@ const KNOWN: &[(&str, Kind, &[&str])] = {
         ("Arc", Browser, &["arc", "arc helper*"]),
         ("Zen", Browser, &["zen", "zen-bin", "zen browser"]),
         ("LibreWolf", Browser, &["librewolf*"]),
-        ("Safari", Browser, &["safari", "com.apple.webkit.*", "com.apple.safari*"]),
+        ("Safari", Browser, &["safari", "com.apple.webkit.*", "com.apple.safari.*"]),
         (
             "Firefox",
             Browser,
@@ -363,7 +363,8 @@ impl<'a> App<'a> {
     }
     /// Uses its own copy of Chromium without being a browser: Slack, VS Code, Discord...
     pub fn is_electron(&self) -> bool {
-        self.kind == Kind::Other && self.renderers > 0
+        // Apps that show web pages with the system's own WebKit are lighter, and no copies of anything.
+        self.kind == Kind::Other && self.procs.iter().any(|p| p.name.to_lowercase().ends_with("renderer)"))
     }
 }
 

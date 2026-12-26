@@ -42,6 +42,8 @@ pub(crate) struct Raw {
     pub exe: String,
     pub script: Option<String>,
     pub renderer: bool,
+    /// The executable of the app this one works for, when the system knows better than its name.
+    pub owner: Option<String>,
     pub mem: u64,
     /// Part of `mem` that is probably shared with sibling processes.
     pub shared: u64,
@@ -396,10 +398,14 @@ fn processes(before: &[Raw], after: Vec<Raw>, window: f64) -> (Vec<Proc>, Vec<St
                 None => r.cpu_time_s.min(window) / window * 100.0,
             };
             shared.insert(r.pid, r.shared.min(r.mem));
+            let app = match &r.owner {
+                Some(exe) => apps::app_name(exe.rsplit('/').next().unwrap_or(exe), exe, None),
+                None => apps::app_name(&r.name, &r.exe, r.script.as_deref()),
+            };
             Proc {
                 pid: r.pid,
                 ppid: r.ppid,
-                app: apps::app_name(&r.name, &r.exe, r.script.as_deref()),
+                app,
                 name: if r.renderer && !r.name.contains('(') { format!("{} (Renderer)", r.name) } else { r.name },
                 exe: r.exe,
                 mem: r.mem,

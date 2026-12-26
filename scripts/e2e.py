@@ -136,6 +136,8 @@ if in_ci:
         "Chrome": ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe", "google-chrome"],
         "Firefox": ["/Applications/Firefox.app/Contents/MacOS/firefox", r"C:\Program Files\Mozilla Firefox\firefox.exe", "firefox"],
     }
+    if mac:
+        places["Safari"] = ["/usr/bin/open"]
     for name, paths in places.items():
         path = shutil.which(paths[0 if mac else 1 if windows else 2])
         if not path:
@@ -143,7 +145,8 @@ if in_ci:
             continue
         profile = tempfile.mkdtemp()
         flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"] if name == "Chrome" else ["-no-remote", "-profile", profile]
-        browser = subprocess.Popen([*screen, path, *flags, *pages], stderr=subprocess.DEVNULL)
+        command = ["open", "-a", "Safari", *[f"http://127.0.0.1:{server.server_port}/{i}" for i in range(10)]] if name == "Safari" else [*screen, path, *flags, *pages]
+        browser = subprocess.Popen(command, stderr=subprocess.DEVNULL)
         time.sleep(40)  # the first start on a fresh machine takes long
         _, output = fix("browser-bloat", "browser_pages = 5", [(rf"Quit {name}.*\[y/N\]", "y\n")])
         browser.wait(10)

@@ -125,7 +125,24 @@ pub(crate) fn processes(_: &mut System) -> Vec<Raw> {
         p.gpu_ns = graphics.get(&p.pid).copied().unwrap_or(0);
     }
     name_scripts(&mut procs);
+    find_owners(&mut procs);
     procs
+}
+
+/// Mail, App Store and many others show web pages with the same helpers as Safari.
+fn find_owners(procs: &mut [Raw]) {
+    type Responsible = unsafe extern "C" fn(libc::pid_t) -> libc::pid_t;
+    // Activity Monitor uses this function to group processes. It isn't documented, so whyslow must run without it too.
+    // SAFETY: the name is a valid C string, and the function has had this signature since macOS 10.14.
+    let responsible: Option<Responsible> =
+        unsafe { std::mem::transmute(libc::dlsym(libc::RTLD_DEFAULT, c"responsibility_get_pid_responsible_for_pid".as_ptr())) };
+    let Some(responsible) = responsible else { return };
+    let programs: HashMap<u32, String> = procs.iter().map(|p| (p.pid, p.exe.clone())).collect();
+    for p in procs.iter_mut().filter(|p| p.name.starts_with("com.apple.WebKit.")) {
+        // SAFETY: it only reads, and returns an error for a pid that is gone.
+        let owner = unsafe { responsible(p.pid as libc::pid_t) };
+        p.owner = u32::try_from(owner).ok().filter(|o| *o != p.pid).and_then(|o| programs.get(&o).cloned());
+    }
 }
 
 /// Nanoseconds of graphics work per process, from the driver's list of its clients.
