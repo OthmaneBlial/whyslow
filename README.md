@@ -112,7 +112,7 @@ Every cause comes with its severity, how sure whyslow is, the evidence, and what
 ## Safe by design
 
 - **It asks first.** Every fix is described and waits for a `y`. Enter means no. There is no flag to skip the question.
-- **Apps are asked to quit, not killed.** On macOS and Windows they can still ask you to save. Linux has no such request, only a polite stop signal, so whyslow reminds you to save first. If an app doesn't react, whyslow asks a second time before it forces it.
+- **Apps are asked to quit, not killed.** On macOS and Windows they can still ask you to save. Linux has no such request, only a polite stop signal, so whyslow reminds you to save first. A Windows program without a window can't be asked at all, and whyslow says so. If an app doesn't react, whyslow asks a second time before it forces it.
 - **Some things are never offered:** system processes, terminals and shells, and anything that belongs to another user.
 - **Files are only deleted from a short built-in list of caches** that rebuild themselves, like npm downloads or Xcode build files.
 - **No network.** The program contains no networking code and no telemetry. Only `--ai` can send something: it shows you the exact anonymised text, asks, and then uses your own `curl` with the address you configured.
@@ -141,6 +141,8 @@ If you like watching processes, keep btop. It's lovely. Run whyslow when you wan
 **Where does the score come from?** Each cause takes away part of the speed that is left: 70% for a critical one, 5% for a small one, and less when whyslow is less sure. What is missing at the end is the score.
 
 **Does it use a language model?** No. The diagnosis comes from plain rules with fixed thresholds that you can read, test and change. `--ai` is an optional second opinion from a model you run or pay for yourself. The code itself was written with Claude Code, which you can see in the commit history, and [DECISIONS.md](DECISIONS.md) says why things are the way they are.
+
+**How do I know it's right?** Every cause shows its evidence, so you can check it yourself. And with every change, GitHub's Linux, macOS and Windows machines are [made slow on purpose](scripts/slow.py): programs that leak memory, hog every core or flood the disk, a Linux system pushed into swap, a container at its limit. whyslow has to say why each time.
 
 **How fast is it?** It watches your computer for one second and uses less than half a second of processor time, including the system tools it asks. Details are in [BENCHMARKS.md](docs/BENCHMARKS.md).
 

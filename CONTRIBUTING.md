@@ -56,8 +56,9 @@ fn spinning(c: &Ctx) -> Option<Hit> {
 
 1. Put both in the file for its area in `src/rules/`.
 2. Add a line to `CASES` in `tests/rules.rs` that breaks a healthy machine in exactly this way. The tests check that your rule comes out on top there and stays quiet on healthy machines.
-3. Run `INSTA_UPDATE=always cargo test`, look at the changed files in `tests/snapshots`, then run `scripts/check.sh`.
-4. Run `cargo build --release && node scripts/build-site.mjs` to update the website and `docs/RULES.md`. No Node? Leave this step to us and say so in the pull request.
+3. Can you cause the problem with a few lines of code? Then add it to `scripts/slow.py`. CI makes real computers slow with it and checks that whyslow says why.
+4. Run `INSTA_UPDATE=always cargo test`, look at the changed files in `tests/snapshots`, then run `scripts/check.sh`.
+5. Run `cargo build --release && node scripts/build-site.mjs` to update the website and `docs/RULES.md`. No Node? Leave this step to us and say so in the pull request.
 
 ### What makes a good rule
 

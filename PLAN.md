@@ -17,7 +17,7 @@ Started 2026-12-26 13:09 CET. Minimum 8 hours of work. Everything lands on `main
 - [x] **M10 Website**: `/docs`, Pages workflow, Lighthouse 95+
 - [x] **M11 Launch assets**: README, community files, LAUNCH.md, issue drafts
 - [ ] **M12 Reviews**: every ~2 h in REVIEW.md, no open high-severity items
-- [ ] **M13 Release**: v0.1.0 tagged with binaries, everything verified live
+- [x] **M13 Release**: v0.1.0 tagged with binaries, everything verified live
 
 ## Definition of done
 
@@ -27,6 +27,6 @@ Started 2026-12-26 13:09 CET. Minimum 8 hours of work. Everything lands on `main
 - [x] Video, vertical cut and GIF verified with ffprobe, embedded in README and site
 - [x] Site deployed by the Pages workflow, Lighthouse scores in REVIEW.md
 - [x] All repo and launch assets exist and are polished
-- [ ] Everything pushed, v0.1.0 tagged, `git status` clean
+- [x] Everything pushed, v0.1.0 tagged, `git status` clean
 - [x] REVIEW.md has no open high-severity items
 - [ ] 8 h of work spent

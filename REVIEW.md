@@ -9,7 +9,25 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 | Severity | Finding |
 | --- | --- |
 | low | Windows always gets the colours for a dark terminal. |
-| low | Nobody has run whyslow on a physical Linux or Windows computer yet. CI runs it on real, but virtual, machines. |
+| low | Nobody has run whyslow on a physical Linux or Windows computer yet. CI runs it on virtual machines, makes them slow, and lets it fix them. |
+
+## Review 3, 2026-12-26 17:45
+
+This time with a Windows machine that really quits programs, and a script that makes computers slow on purpose.
+
+| Severity | Finding | Status |
+| --- | --- | --- |
+| high | The answer to `--ai` was printed as it came. A dishonest server could have used terminal codes in it to fake a "Fix it?" question. | Fixed. Control characters are removed. |
+| medium | On Windows, a program without a window was asked to quit, then whyslow waited ten seconds for something that could not happen. | Fixed. It says so at once and asks whether to use force. |
+| medium | On Windows, `disk-busy`, `swap-thrash` and `cpu-capped` could hardly ever speak up, because nothing measured them. | Fixed, with performance counters that need no admin rights. |
+| medium | On Linux, every QEMU virtual machine was called "Android emulator". | Fixed. |
+| medium | "Your disk is 92% full, only 300 GB left" was possible on a big drive. | Fixed. Above 100 GB free, a disk isn't full. |
+| medium | "Chrome can only use one core" appeared when a page was busy for one second. It is also not true. | Fixed. Browsers are left out, and other programs need to be busy for longer. |
+| low | `whyslow doctor \| head -1` ended with an error message from Rust. | Fixed. |
+| low | On Windows, the list of biggest apps started with "svchost". | It is called "Windows itself" now. |
+| low | On the website, the video showed the same picture as the top of the page. | It shows another scene now. |
+
+Every way to install v0.1.0 was tried on fresh machines: the scripts on macOS, Linux (x86_64 and arm64) and Windows, Homebrew on macOS and Linux, Scoop, the Arch package, and Cargo. All of them work.
 
 ## Review 2, 2026-12-26 16:10
 
