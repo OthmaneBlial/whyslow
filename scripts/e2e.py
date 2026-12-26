@@ -45,7 +45,7 @@ def fix(rule, thresholds, answers, home=None):
     os.waitpid(pid, 0)
     print(output)
     assert not answers, f"whyslow never asked {answers[0][0]!r}"
-    return config
+    return config, output
 
 
 # A cache in a temporary home folder
@@ -65,8 +65,9 @@ if in_ci:
     script.write_text("import time\nhoard = bytearray(b'x') * 900_000_000\ntime.sleep(300)\n")
     dummies = [subprocess.Popen([sys.executable, script]) for _ in range(2)]
     time.sleep(3)
-    fix("memory-hog", "app_ram_percent = 5", [(r"Quit whyslow-dummy.*\[y/N\]", "y\n")])
+    _, output = fix("memory-hog", "app_ram_percent = 5", [(r"Quit whyslow-dummy.*\[y/N\]", "y\n")])
     assert all(d.wait(5) != 0 for d in dummies), "the program is still running"
+    assert re.search(r"Freed 1\.\d GB of memory", output), "the memory did not come back"
 
     if mac:
         agent = pathlib.Path.home() / "Library/LaunchAgents/whyslow.test.plist"
@@ -79,7 +80,7 @@ if in_ci:
     else:
         name = "Dummy"
     # Only our own item is ever listed here, unless the CI image has some: then this fails instead of guessing.
-    config = fix("startup-bloat", "startup_items = 0", [(rf"1  {re.escape(name)}.*Numbers to turn off[^:]*:", "1\n"), (rf"Turn off {re.escape(name)}\?.*\[y/N\]", "y\n")])
+    config, _ = fix("startup-bloat", "startup_items = 0", [(rf"1  {re.escape(name)}.*Numbers to turn off[^:]*:", "1\n"), (rf"Turn off {re.escape(name)}\?.*\[y/N\]", "y\n")])
     if mac:
         state = subprocess.check_output(["launchctl", "print-disabled", gui], text=True)
         assert re.search(r'"whyslow.test" => (disabled|true)', state), state

@@ -186,7 +186,9 @@ impl Collector {
         }
         snap.memory = Memory {
             total: self.sys.total_memory(),
-            available: self.sys.available_memory(),
+            // What sysinfo calls available on macOS includes memory that is in use but could be compressed.
+            // Its used memory is the number Activity Monitor shows.
+            available: self.sys.total_memory().saturating_sub(self.sys.used_memory()),
             swap_total: self.sys.total_swap(),
             swap_used: self.sys.used_swap(),
             swap_in: rate(c0.swap_in, c1.swap_in, window),

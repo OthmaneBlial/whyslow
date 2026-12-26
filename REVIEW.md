@@ -11,6 +11,24 @@ Severity: **high** means it must not ship like this, **medium** means it would c
 | low | Windows always gets the colours for a dark terminal. |
 | low | Nobody has run whyslow on a physical Linux or Windows computer yet. CI runs it on real, but virtual, machines. |
 
+## Review 2, 2026-12-26 16:20
+
+This time whyslow had to fix things for real, on computers where that doesn't matter, and once while this Mac rendered a video on all cores.
+
+| Severity | Finding | Status |
+| --- | --- | --- |
+| high | On a Mac, memory in use was far too low, and quitting a big app ended with "Nothing noticeable changed". | Fixed. It is the number from Activity Monitor now, and the test in CI checks that the memory comes back. |
+| high | The name of a program could contain terminal codes. On a shared computer, somebody could have used that to fake a "Fix it?" question. | Fixed. All names are cleaned, also those in snapshot files. macOS already does this itself. |
+| medium | `--fix` promised to go through every cause, but skipped the small ones. Startup items could hardly be reached. | Fixed. |
+| medium | On Linux only the first copy of a program got the stop signal when it ran several times. | Fixed. The others follow after three seconds. |
+| medium | A Python script on a Mac "can ask you to save first". It can't. | Fixed. |
+| medium | The rules for a full disk ignored a lower `disk_percent` when looking for caches to clear. | Fixed. |
+| low | Scripts in a folder with a version number were called "1.0.169 (node)". | Fixed. They get the name of the folder above. |
+| low | `whyslow doctor --plain` was an error. | Fixed. |
+| low | The snail at the bottom of the website covered text on phones. | It is half the size there. |
+
+Under full load (load average 33 on 8 cores) a diagnosis took 1.5 s.
+
 ## Review 1, 2026-12-26 15:30
 
 ### As a skeptical maintainer

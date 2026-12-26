@@ -2,7 +2,7 @@
 //!
 //! Building a `Fix` never changes anything. Running one lives in `act.rs` and always asks first.
 
-use crate::apps::{App, Kind};
+use crate::apps::{self, App, Kind};
 use crate::fmt;
 use crate::snapshot::*;
 use serde::Serialize;
@@ -225,7 +225,8 @@ pub fn quit(app: &App, snap: &Snapshot) -> Option<Fix> {
     let name = fmt::capital(app.name);
     // Command-line programs, and everything on Linux, can only be told to stop.
     let has_window = match snap.os {
-        Os::Macos => app.procs.iter().any(|p| p.exe.contains(".app/")),
+        // Python itself lives in an app, but its scripts have no windows.
+        Os::Macos => app.procs.iter().any(|p| p.exe.contains(".app/") && !apps::is_interpreter(&p.name)),
         Os::Windows => true,
         Os::Linux => false,
     };
