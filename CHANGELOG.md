@@ -4,17 +4,29 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-26
+
+Tested with real browsers, which showed how much a stand-in can hide.
+
+**Browsers**
+
 - Linux: tabs of Chrome and its relatives are counted. whyslow found none before, because these browsers rewrite their command line, and so it also missed apps that are secretly browsers.
 - macOS: tabs of Chrome 159 and later are counted. Its helpers have a new name.
-- macOS and Windows: an app has quit when its windows are gone. A crash reporter that takes longer no longer leads to the question about force.
 - macOS: Safari is no longer blamed for web pages that other apps show.
 - macOS and Windows: tabs of Firefox are counted too.
-- Linux: a network drive that stopped answering is reported by name. Before, whyslow could wait for it forever.
-- Linux: an app that opens or quits is no longer taken for a script that starts programs all the time.
-- Linux: programs only count as frozen when they make no progress at all.
+- macOS and Windows: an app has quit when its windows are gone. A crash reporter that takes longer no longer leads to the question about force.
+
+**Linux**
+
+- A network drive that stopped answering is reported by name. Before, whyslow could wait for it forever.
+- An app that opens or quits is no longer taken for a script that starts programs all the time.
+- Programs only count as frozen when they make no progress at all.
+- With compressed swap, a program that hits its own memory limit no longer means "memory is full".
+
+**Everywhere**
+
 - A cause that whyslow can't fix for you now says what you can do yourself.
 - Clearer words in rare cases: who is to blame for swapping, flooded logs, and dead processes left by process 1.
-- Linux with compressed swap: a program that hits its own memory limit no longer means "memory is full".
 
 ## [0.1.1] - 2026-12-26
 
