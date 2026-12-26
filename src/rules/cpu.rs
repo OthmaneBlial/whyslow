@@ -279,9 +279,13 @@ fn process_storm(c: &Ctx) -> Option<Hit> {
     let newborn = |a: &App| c.snap.processes.iter().filter(|p| p.age_s <= 1 && a.procs.iter().any(|q| q.pid == p.ppid)).count();
     let app = c.apps.iter().filter(|a| a.procs.iter().all(|p| p.pid > 1)).map(|a| (newborn(a), a)).max_by_key(|(n, _)| *n);
     let app = app.filter(|(n, _)| *n > 0).map(|(_, a)| a);
-    let hit = Hit::new(if rate >= 400.0 { High } else { Medium }, 80, format!("Something starts {rate:.0} programs per second"))
+    // Linux counts threads too, so without a witness it may be a single program.
+    let unsure = app.is_none() && c.snap.os == Os::Linux;
+    let severity = if rate >= 400.0 { High } else { Medium };
+    let hit = Hit::new(severity, if unsure { 60 } else { 80 }, format!("Something starts {rate:.0} programs per second"))
         .proof("A quiet computer starts a handful")
-        .proof("They are gone too fast to show up in a task manager");
+        .proof("They are gone too fast to show up in a task manager")
+        .proof_if(unsure.then(|| "It could also be one program that starts many short-lived threads".into()));
     let hit = match app {
         Some(a) => hit.app(a).proof(format!("Caught in the act: {}", a.name)),
         None => hit,

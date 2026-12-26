@@ -54,7 +54,7 @@ def expect(rule, says="", thresholds="", options=(), command=(whyslow,), noticed
     (folder / "whyslow").mkdir(exist_ok=True)
     (folder / "whyslow/config.toml").write_text(f"[history]\nsave = false\n[thresholds]\n{thresholds}\n")
     env = dict(os.environ, XDG_CONFIG_HOME=str(folder))
-    causes = json.loads(subprocess.check_output([*command, "--json", *options], env=env))["causes"]
+    causes = json.loads(subprocess.check_output([*command, "--json", *options], env=env, timeout=60))["causes"]
     hit = next((c for c in causes if c["id"] == rule), None)
     good = hit is not None and says.lower() in hit["headline"].lower() if noticed else hit is None
     print(f"{'ok    ' if good else 'FAILED'} {rule}: {hit['headline'] if hit else 'not noticed'}", flush=True)
@@ -87,6 +87,11 @@ if not windows:
 
     with running(["sh", "-c", "while :; do /bin/echo; done"]):
         expect("process-storm")
+
+    # Threads that stay are a big app starting, not a storm
+    burst = "import threading, time\nwhile True:\n    threading.Thread(target=time.sleep, args=(60,), daemon=True).start()\n    time.sleep(0.003)\n"
+    with running(script("burst", burst), wait=1):
+        expect("process-storm", noticed=False)
 
 if in_ci and linux:
     pages = [disguised("chrome", HOARD.format(mb=70), "--type=renderer") for _ in range(45)]
@@ -121,6 +126,41 @@ if in_ci and linux:
     subprocess.call(["sudo", "sh", "-c", f"for i in $(seq 1000); do : > {mount}/$i || break; done"], stderr=subprocess.DEVNULL)
     expect("inodes-full", str(mount))
     subprocess.check_call(["sudo", "umount", mount])
+
+    # A disk that stops answering
+    image, mount = folder / "dead.img", folder / "dead"
+    mount.mkdir()
+    with open(image, "wb") as f:
+        f.truncate(200_000_000)
+    loop = subprocess.check_output(["sudo", "losetup", "--find", "--show", image], text=True).strip()
+    subprocess.check_call(["sudo", "dmsetup", "create", "whyslow-dead", "--table", f"0 {200_000_000 // 512} linear {loop} 0"])
+    device = "/dev/mapper/whyslow-dead"
+    subprocess.check_call(["sudo", "mkfs.ext4", "-q", device])
+    subprocess.check_call(["sudo", "mount", device, mount])
+    subprocess.check_call(["sudo", "chmod", "777", mount])
+    loops = [["sh", "-c", f"while :; do dd if=/dev/zero of={mount}/{i} bs=4k count=2000 oflag=direct; done"] for i in range(4)]
+    with running(*loops, wait=1):
+        subprocess.check_call(["sudo", "dmsetup", "suspend", "--noflush", "--nolockfs", "whyslow-dead"])
+        time.sleep(1)
+        expect("stuck-io", "4 programs")
+        subprocess.check_call(["sudo", "dmsetup", "resume", "whyslow-dead"])
+    subprocess.call(["sudo", "umount", mount])
+    subprocess.call(["sudo", "dmsetup", "remove", "whyslow-dead"])
+    subprocess.call(["sudo", "losetup", "--detach", loop])
+
+    # A network drive that hangs. bindfs plays the part, and everyone who looks at it has to wait.
+    subprocess.check_call("sudo apt-get update -qq && sudo apt-get install -y -qq bindfs > /dev/null", shell=True)
+    share, mount = folder / "share", folder / "my nas"
+    share.mkdir()
+    mount.mkdir()
+    with running(["bindfs", "-f", "--no-allow-other", share, mount], wait=1):
+        expect("stuck-io", noticed=False)
+        subprocess.check_call(["pkill", "-STOP", "bindfs"])
+        expect("stuck-io", "my nas doesn't answer")
+    subprocess.call(["fusermount3", "-u", "-z", mount])
+
+    # This machine is virtual, and its disk only claims to spin
+    expect("spinning-disk", noticed=False)
 
     # The same system as this one, so that the program finds its libraries
     image = f"ubuntu:{platform.freedesktop_os_release()['VERSION_ID']}"

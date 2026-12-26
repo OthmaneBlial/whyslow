@@ -241,6 +241,8 @@ pub(crate) fn net_probe() -> Option<(Vec<NetRaw>, Vec<NetRaw>, f64)> {
     None
 }
 
+pub(crate) use super::listed_drives as drives;
+
 pub(crate) fn ignore_mount(_: &Path) -> bool {
     false
 }
@@ -248,10 +250,6 @@ pub(crate) fn ignore_mount(_: &Path) -> bool {
 /// "C:\\" is "C:" in the performance counters.
 pub(crate) fn device_name(_: &OsStr, mount: &Path) -> String {
     mount.display().to_string().trim_end_matches('\\').to_string()
-}
-
-pub(crate) fn inodes_used(_: &Path) -> Option<f32> {
-    None
 }
 
 #[cfg(test)]

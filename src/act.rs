@@ -236,9 +236,9 @@ fn clear_caches(caches: &[Cache], st: &Style) -> Result<bool> {
         if !confirm("Clear it?", st) {
             continue;
         }
-        let before = free_space(&dir);
+        let before = crate::collect::free_space(&dir);
         let failed = empty_folder(&dir);
-        let freed = free_space(&dir).saturating_sub(before);
+        let freed = crate::collect::free_space(&dir).saturating_sub(before);
         changed = true;
         let amount = if freed > 0 { format!("Freed {}.", fmt::disk(freed)) } else { "Cleared.".into() };
         good(st, amount);
@@ -247,16 +247,6 @@ fn clear_caches(caches: &[Cache], st: &Style) -> Result<bool> {
         }
     }
     Ok(changed)
-}
-
-fn free_space(dir: &Path) -> u64 {
-    let disks = sysinfo::Disks::new_with_refreshed_list();
-    disks
-        .iter()
-        .flat_map(|d| d.iter())
-        .filter(|d| dir.starts_with(d.mount_point()))
-        .max_by_key(|d| d.mount_point().components().count())
-        .map_or(0, |d| d.available_space())
 }
 
 /// Deletes what is inside `dir`, but not `dir` itself. Returns how many entries could not be deleted.

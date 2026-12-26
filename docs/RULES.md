@@ -193,15 +193,15 @@ This disk has space left, but it can only hold a fixed number of files and that 
 
 **How whyslow can tell.** More than 95% of the inodes of a disk in use (Linux file systems with a fixed inode table).
 
-## Programs are frozen, waiting for a disk
+## A drive stopped answering
 
 `stuck-io`
 
-Several programs are stuck waiting for a disk or network drive that does not answer. They cannot even be killed until it does.
+A disk or network drive does not answer. Programs that need it freeze, and cannot even be killed until it comes back.
 
 **What to do.** Check for an unplugged drive, a network share that went away, or disk errors in `journalctl -k`.
 
-**How whyslow can tell.** Linux only: three or more processes in uninterruptible sleep (state D) during the measurement.
+**How whyslow can tell.** Linux only: a network drive that does not answer during the measurement, or three or more processes in uninterruptible sleep (state D) at the start and the end of the measurement, without any progress in between.
 
 ## The system is indexing your files
 

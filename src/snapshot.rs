@@ -144,6 +144,8 @@ pub struct Disk {
     /// Percent of the window with at least one request in flight (Linux).
     pub busy: Option<f32>,
     pub inodes_used: Option<f32>,
+    /// A network drive that did not answer for the whole measurement. Nothing else is known about it.
+    pub silent: bool,
 }
 
 impl Disk {

@@ -35,12 +35,11 @@ pub(crate) fn net_counters() -> Option<Vec<NetRaw>> {
 pub(crate) fn net_probe() -> Option<(Vec<NetRaw>, Vec<NetRaw>, f64)> {
     None
 }
+pub(crate) use super::listed_drives as drives;
+
 pub(crate) fn ignore_mount(_: &Path) -> bool {
     false
 }
 pub(crate) fn device_name(name: &OsStr, _: &Path) -> String {
     name.to_string_lossy().into_owned()
-}
-pub(crate) fn inodes_used(_: &Path) -> Option<f32> {
-    None
 }

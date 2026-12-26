@@ -1,12 +1,13 @@
 //! Linux: everything comes from /proc and /sys, plus `ss` and `systemctl --user` when present.
 
-use super::{Counters, Facts, NetRaw, Raw, home_dir, run};
+use super::{Counters, Drive, Facts, NetRaw, Raw, home_dir, run};
 use crate::apps;
 use crate::snapshot::*;
 use std::collections::HashMap;
-use std::ffi::OsStr;
 use std::fs::read_to_string;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{LazyLock, Mutex};
 use sysinfo::{Components, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
 pub(crate) fn facts() -> Facts {
@@ -137,8 +138,7 @@ fn zfs_cache(arcstats: &str) -> u64 {
 }
 
 fn startup() -> Vec<StartupItem> {
-    let config: Option<std::path::PathBuf> =
-        std::env::var_os("XDG_CONFIG_HOME").map(Into::into).or_else(|| home_dir().map(|h| h.join(".config")));
+    let config: Option<PathBuf> = std::env::var_os("XDG_CONFIG_HOME").map(Into::into).or_else(|| home_dir().map(|h| h.join(".config")));
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let mut entries: HashMap<String, StartupItem> = HashMap::new();
     // A user file with the same name replaces the system one, so read the user's folder last.
@@ -223,7 +223,7 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
                 ppid: p.parent().map_or(0, |p| p.as_u32()),
                 exe: p.exe().map(|e| e.display().to_string()).unwrap_or_default(),
                 script: apps::is_interpreter(&name).then(|| apps::script_name(&cmd)).flatten(),
-                renderer: cmd.iter().any(|a| a == "--type=renderer"),
+                renderer: is_renderer(&cmd),
                 name,
                 mem: p.memory() + kilobytes(&status, "VmSwap:"),
                 shared,
@@ -245,6 +245,13 @@ pub(crate) fn processes(sys: &mut System) -> Vec<Raw> {
         .collect()
 }
 
+/// Is this a browser tab or extension? Chrome's processes replace their arguments with one long string.
+fn is_renderer(cmd: &[String]) -> bool {
+    let mut words = cmd.iter().flat_map(|a| a.split(' '));
+    // Chrome also draws its own toolbar and menus this way.
+    words.clone().any(|w| w == "--type=renderer") && !words.any(|w| w == "--top-chrome-webui")
+}
+
 /// The value of a line like "VmSwap:     1234 kB", in bytes. Zero if there is none.
 fn kilobytes(text: &str, key: &str) -> u64 {
     text.lines().find_map(|l| l.strip_prefix(key)?.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0) * KB
@@ -260,11 +267,14 @@ pub(crate) fn counters() -> Counters {
     let throttle_ms = throttle.filter_map(|e| number(e.path().join("thermal_throttle/package_throttle_total_time_ms"))).max();
     let cpu_stat = read("/sys/fs/cgroup/cpu.stat").unwrap_or_default();
     let cg = |key: &str| cpu_stat.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<u64>().ok());
+    let spawned = stat.lines().find_map(|l| l.strip_prefix("processes ")?.trim().parse::<u64>().ok());
+    let alive = read("/proc/loadavg").and_then(|t| parse_tasks(&t));
     Counters {
+        ended: spawned.zip(alive).map(|(all, alive)| all.saturating_sub(alive)),
         swap_in: pages("pswpin "),
         swap_out: pages("pswpout "),
         iowait: parse_iowait(&stat),
-        spawned: stat.lines().find_map(|l| l.strip_prefix("processes ")?.trim().parse().ok()),
+        spawned,
         cpu_stall: read("/proc/pressure/cpu").and_then(|t| parse_stall(&t)),
         mem_stall: read("/proc/pressure/memory").and_then(|t| parse_stall(&t)),
         throttle_ms,
@@ -286,6 +296,11 @@ fn parse_diskstat(line: &str) -> Option<(String, [u64; 3])> {
 fn only_zram(swaps: &str) -> bool {
     let mut used = swaps.lines().skip(1).filter(|l| l.split_whitespace().nth(3).is_some_and(|used| used != "0")).peekable();
     used.peek().is_some() && used.all(|l| l.starts_with("/dev/zram"))
+}
+
+/// /proc/loadavg: "0.20 0.18 0.12 1/523 11206", where 523 is how many processes and threads exist.
+fn parse_tasks(loadavg: &str) -> Option<u64> {
+    loadavg.split_whitespace().nth(3)?.split_once('/')?.1.parse().ok()
 }
 
 /// First line of /proc/stat: user nice system idle iowait irq softirq steal...
@@ -332,33 +347,131 @@ pub(crate) fn ignore_mount(mount: &Path) -> bool {
     ["/boot", "/snap", "/var/lib/docker", "/run", "/etc", "/proc", "/sys", "/dev"].iter().any(|p| mount.starts_with(p))
 }
 
-/// The name used in /proc/diskstats. The path can be anything ("/dev/root", "/dev/mapper/home",
-/// "/dev/disk/by-uuid/..."), so the device number decides. Some mounts name a device that isn't there.
-pub(crate) fn device_name(name: &OsStr, mount: &Path) -> String {
-    use std::os::unix::fs::MetadataExt;
-    let numbers = [std::fs::metadata(name).map(|m| m.rdev()), std::fs::metadata(mount).map(|m| m.dev())];
-    let by_number = |dev: u64| std::fs::canonicalize(format!("/sys/dev/block/{}:{}", libc::major(dev), libc::minor(dev))).ok();
-    let path = numbers.into_iter().flatten().filter(|dev| *dev != 0).find_map(by_number).unwrap_or_else(|| name.into());
-    path.file_name().unwrap_or(name).to_string_lossy().into_owned()
+/// What /proc/mounts says about one mount.
+struct Mount {
+    device: String,
+    path: PathBuf,
+    fs: String,
 }
 
-pub(crate) fn inodes_used(mount: &Path) -> Option<f32> {
+fn parse_mounts(text: &str) -> Vec<Mount> {
+    let plain = |s: &str| s.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\");
+    let mount = |l: &str| {
+        let mut words = l.split_whitespace().map(plain);
+        Some(Mount { device: words.next()?, path: words.next()?.into(), fs: words.next()? })
+    };
+    text.lines().filter_map(mount).collect()
+}
+
+/// Lives on another computer, or in a program that may hang. "fuseblk" is a local disk, usually from Windows.
+fn is_remote(fs: &str) -> bool {
+    ["nfs", "nfs4", "cifs", "smb3", "9p", "ceph", "glusterfs", "afs", "fuse"].contains(&fs) || fs.starts_with("fuse.")
+}
+
+/// Local drives, and the network drives that stopped answering.
+pub(crate) fn drives() -> Vec<Drive> {
+    // Kept in memory, read-only by design, or (autofs) mounted by the mere question.
+    const SKIPPED: &[&str] = &["tmpfs", "devtmpfs", "ramfs", "squashfs", "iso9660", "autofs"];
+    let mounts = parse_mounts(&read("/proc/mounts").unwrap_or_default());
+    let (remote, local): (Vec<Mount>, Vec<Mount>) = mounts.into_iter().partition(|m| is_remote(&m.fs));
+    let look = |m: Mount| {
+        let space = statvfs(&m.path).filter(|s| s.f_blocks > 0)?;
+        let block_device = block_device(&m);
+        // For a partition, the file is one folder up.
+        let queue = |dir: &Path| number(dir.join("queue/rotational"));
+        #[allow(clippy::unnecessary_cast)] // These are 32 bits on some targets.
+        let (size, files, free_files) = (space.f_frsize as u64, space.f_files as u64, space.f_ffree as u64);
+        #[allow(clippy::unnecessary_cast)]
+        let (blocks, free) = (space.f_blocks as u64, space.f_bavail as u64);
+        Some(Drive {
+            device: block_device.as_deref().unwrap_or(Path::new(&m.device)).file_name()?.to_string_lossy().into_owned(),
+            total: blocks * size,
+            free: free * size,
+            read_only: space.f_flag & libc::ST_RDONLY != 0,
+            spinning: block_device
+                .and_then(|d| queue(&d).or_else(|| queue(d.parent()?)))
+                .filter(|r| *r == 0 || !virtual_machine())
+                .map(|r| r == 1),
+            inodes_used: (files > 0).then(|| pct(files.saturating_sub(free_files), files)),
+            mount: m.path,
+            fs: m.fs,
+            ..Default::default()
+        })
+    };
+    let local = local.into_iter().filter(|m| !SKIPPED.contains(&m.fs.as_str())).filter_map(look);
+    local.chain(silent(remote).into_iter().map(|m| Drive { mount: m.path, fs: m.fs, silent: true, ..Default::default() })).collect()
+}
+
+/// Virtual disks claim to spin, whatever they are made of.
+fn virtual_machine() -> bool {
+    read("/proc/cpuinfo").is_some_and(|t| t.lines().find(|l| l.starts_with("flags")).is_some_and(|l| l.contains(" hypervisor")))
+}
+
+/// The network drives that have not answered since the last call. A dead one blocks whoever asks, maybe
+/// forever, so each question gets a thread of its own, and there is no second question before the first answer.
+fn silent(mounts: Vec<Mount>) -> Vec<Mount> {
+    static ASKED: LazyLock<Mutex<HashMap<PathBuf, Receiver<()>>>> = LazyLock::new(Default::default);
+    let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+    asked.retain(|path, _| mounts.iter().any(|m| m.path == *path));
+    let is_silent = |m: &Mount| {
+        if asked.get(&m.path).is_some_and(|answer| answer.try_recv() == Err(TryRecvError::Empty)) {
+            return true;
+        }
+        let (answer, wait) = channel();
+        let path = m.path.clone();
+        std::thread::spawn(move || {
+            statvfs(&path);
+            let _ = answer.send(());
+        });
+        asked.insert(m.path.clone(), wait);
+        false
+    };
+    mounts.into_iter().filter(is_silent).collect()
+}
+
+/// Its folder in /sys. The device can be named anything ("/dev/root", "/dev/mapper/home",
+/// "/dev/disk/by-uuid/..."), so the number decides. Some mounts name a device that isn't there.
+fn block_device(m: &Mount) -> Option<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let numbers = [std::fs::metadata(&m.device).map(|m| m.rdev()), std::fs::metadata(&m.path).map(|m| m.dev())];
+    let by_number = |dev: u64| std::fs::canonicalize(format!("/sys/dev/block/{}:{}", libc::major(dev), libc::minor(dev))).ok();
+    numbers.into_iter().flatten().filter(|dev| *dev != 0).find_map(by_number)
+}
+
+fn statvfs(path: &Path) -> Option<libc::statvfs> {
     use std::os::unix::ffi::OsStrExt;
-    let path = std::ffi::CString::new(mount.as_os_str().as_bytes()).ok()?;
-    let mut vfs = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
-    // SAFETY: `path` is a valid C string and `vfs` is large enough for the result.
-    if unsafe { libc::statvfs(path.as_ptr(), vfs.as_mut_ptr()) } != 0 {
-        return None;
-    }
-    let vfs = unsafe { vfs.assume_init() };
-    #[allow(clippy::unnecessary_cast)] // fsfilcnt_t is 32 bits on some targets
-    let (all, free) = (vfs.f_files as u64, vfs.f_ffree as u64);
-    (all > 0).then(|| pct(all.saturating_sub(free), all))
+    let path = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut space = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
+    // SAFETY: `path` is a valid C string and `space` is large enough for the result.
+    (unsafe { libc::statvfs(path.as_ptr(), space.as_mut_ptr()) } == 0).then(|| unsafe { space.assume_init() })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tabs_are_recognised() {
+        let chrome = |args: &str| is_renderer(&[format!("/opt/google/chrome/chrome {args}")]);
+        assert!(chrome("--type=renderer --crashpad-handler-pid=2701 --lang=en-US"));
+        assert!(!chrome("--type=renderer --top-chrome-webui --crashpad-handler-pid=2701"));
+        assert!(!chrome("--type=gpu-process --crashpad-handler-pid=2701"));
+        assert!(is_renderer(&["/usr/share/code/code".into(), "--type=renderer".into()]));
+    }
+
+    #[test]
+    fn mounts_are_sorted() {
+        let mounts = parse_mounts("/dev/sda2 / ext4 rw 0 0\nnas:/data /mnt/my\\040nas nfs4 rw 0 0\nbroken\n");
+        assert_eq!(mounts.len(), 2);
+        assert_eq!(mounts[1].path, Path::new("/mnt/my nas"));
+        assert!(!is_remote(&mounts[0].fs) && is_remote(&mounts[1].fs) && is_remote("fuse.sshfs") && !is_remote("fuseblk"));
+    }
+
+    #[test]
+    fn tasks_are_counted() {
+        assert_eq!(parse_tasks("0.20 0.18 0.12 1/523 11206"), Some(523));
+        assert_eq!(parse_tasks("broken"), None);
+    }
 
     #[test]
     fn caches_are_not_used_memory() {

@@ -235,6 +235,8 @@ fn parse_nettop(out: &str) -> Vec<NetRaw> {
         .collect()
 }
 
+pub(crate) use super::listed_drives as drives;
+
 pub(crate) fn ignore_mount(mount: &Path) -> bool {
     // APFS shows one disk as many volumes that share the same free space.
     mount == Path::new("/") || !mount.starts_with("/Volumes")
@@ -242,10 +244,6 @@ pub(crate) fn ignore_mount(mount: &Path) -> bool {
 
 pub(crate) fn device_name(name: &OsStr, _: &Path) -> String {
     name.to_string_lossy().into_owned()
-}
-
-pub(crate) fn inodes_used(_: &Path) -> Option<f32> {
-    None // APFS creates inodes on demand.
 }
 
 #[cfg(test)]

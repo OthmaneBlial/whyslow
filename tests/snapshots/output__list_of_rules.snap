@@ -22,7 +22,7 @@ expression: "report::rule_list(&Style::plain(80))"
   disk-busy           The disk can't keep up
   spinning-disk       Your system runs from a hard drive
   inodes-full         The disk is out of file slots
-  stuck-io            Programs are frozen, waiting for a disk
+  stuck-io            A drive stopped answering
   indexer-running     The system is indexing your files
   antivirus-scan      A security scan is running
   backup-running      A backup is running

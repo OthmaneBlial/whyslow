@@ -4,6 +4,10 @@ All notable changes to whyslow. Versions follow [Semantic Versioning](https://se
 
 ## [Unreleased]
 
+- Linux: tabs of Chrome and its relatives are counted. whyslow found none before, because these browsers rewrite their command line, and so it also missed apps that are secretly browsers.
+- Linux: a network drive that stopped answering is reported by name. Before, whyslow could wait for it forever.
+- Linux: an app that opens or quits is no longer taken for a script that starts programs all the time.
+- Linux: programs only count as frozen when they make no progress at all.
 - A cause that whyslow can't fix for you now says what you can do yourself.
 - Clearer words in rare cases: who is to blame for swapping, flooded logs, and dead processes left by process 1.
 - Linux with compressed swap: a program that hits its own memory limit no longer means "memory is full".

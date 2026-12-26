@@ -46,9 +46,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "stuck-io",
-        title: "Programs are frozen, waiting for a disk",
-        meaning: "Several programs are stuck waiting for a disk or network drive that does not answer. They cannot even be killed until it does.",
-        detects: "Linux only: three or more processes in uninterruptible sleep (state D) during the measurement.",
+        title: "A drive stopped answering",
+        meaning: "A disk or network drive does not answer. Programs that need it freeze, and cannot even be killed until it comes back.",
+        detects: "Linux only: a network drive that does not answer during the measurement, or three or more processes in uninterruptible sleep (state D) at the start and the end of the measurement, without any progress in between.",
         advice: "Check for an unplugged drive, a network share that went away, or disk errors in `journalctl -k`.",
         roast: "These programs have waited for a disk so long they qualify for a pension.",
         hides: &["load-high"],
@@ -165,10 +165,21 @@ fn inodes(c: &Ctx) -> Option<Hit> {
 
 fn stuck(c: &Ctx) -> Option<Hit> {
     let stuck: Vec<&Proc> = c.snap.processes.iter().filter(|p| p.state == State::Blocked).collect();
+    let names: Vec<String> = stuck.iter().take(4).map(|p| p.name.clone()).collect();
+    if let Some(d) = c.snap.disks.iter().find(|d| d.silent) {
+        let steps =
+            ["Check the network, the VPN, and the computer that shares it.", &format!("Or let go of it: sudo umount -l '{}'", d.mount)];
+        return Some(
+            Hit::new(High, 90, format!("The drive at {} doesn't answer", d.mount))
+                .proof(format!("Type {}, no answer in {:.0} s to a question that takes milliseconds", d.fs, c.snap.window_s.max(1.0)))
+                .proof("File managers, terminals and searches freeze when they look at it")
+                .proof_if((!stuck.is_empty()).then(|| format!("Frozen already: {}", names.join(", "))))
+                .fix(Fix::guide("Bring the drive back, or let go of it", "the frozen programs continue", &steps)),
+        );
+    }
     if c.snap.os != Os::Linux || stuck.len() < 3 {
         return None;
     }
-    let names: Vec<String> = stuck.iter().take(4).map(|p| p.name.clone()).collect();
     Some(
         Hit::new(if stuck.len() >= 8 { High } else { Medium }, 65, format!("{} programs are frozen, waiting for a disk", stuck.len()))
             .proof(format!("Waiting: {}", names.join(", ")))

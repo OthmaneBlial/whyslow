@@ -109,6 +109,7 @@ const CASES: &[(&str, Os, Break)] = &[
     ("spinning-disk", Os::Windows, |s| s.disks[0].spinning = Some(true)),
     ("inodes-full", Os::Linux, |s| s.disks[0].inodes_used = Some(99.5)),
     ("stuck-io", Os::Linux, |s| (0..4).for_each(|_| add(s, "cp", "/bin/cp", 1, 0.0).state = State::Blocked)),
+    ("stuck-io", Os::Linux, |s| s.disks.push(Disk { mount: "/mnt/nas".into(), fs: "nfs4".into(), silent: true, ..Default::default() })),
     ("thermal-throttle", Os::Macos, |s| s.thermal.level = Some(2)),
     ("container-limits", Os::Linux, |s| {
         s.container = Some(Container { cpu_limit: Some(0.5), throttled: Some(80.0), ..Default::default() });
