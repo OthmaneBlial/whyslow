@@ -2,6 +2,10 @@
 
 All notable changes to whyslow. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- Windows: notices a disk that can't keep up, swapping, and a processor that is held back by its firmware.
+
 ## [0.1.0] - 2026-12-26
 
 The first release.
