@@ -54,10 +54,13 @@ jobs:
           $w man > /dev/null
       - name: A pretend terminal for Windows
         if: runner.os == 'Windows'
-        run: pip install --only-binary :all: pywinpty==3.1.2
+        run: pip install --only-binary pywinpty pywinpty==3.1.2
       - name: Let it fix things
         shell: bash
-        run: python scripts/e2e.py target/release/whyslow$([[ $RUNNER_OS != Windows ]] || echo .exe)
+        run: |
+          w=target/release/whyslow
+          [ "$RUNNER_OS" != Windows ] || w=$w.exe
+          python scripts/e2e.py "$w"
       - name: Benchmark
         run: python scripts/benchmark.py
       - name: A busy disk is noticed
