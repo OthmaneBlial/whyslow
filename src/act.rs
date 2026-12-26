@@ -26,7 +26,7 @@ pub fn announce(fix: &Fix, st: &Style) {
     println!("\n{}", st.fit(&format!("  {}", st.bold(Color::Mint, format!("{} {}: {}", st.arrow(), fix.label, fix.effect)))));
 }
 
-/// Shows one fix, asks, and does it. Returns whether something changed.
+/// Shows one fix, asks, and does it. Returns whether measuring again can show a difference.
 pub fn offer(fix: &Fix, st: &Style) -> Result<bool> {
     announce(fix, st);
     for step in &fix.steps {
@@ -40,7 +40,12 @@ pub fn offer(fix: &Fix, st: &Style) -> Result<bool> {
             Ok(false)
         }
         Action::Quit { app, main, all } => quit(app, main, all, st),
-        Action::LowerPriority { all, .. } => Ok(confirm("Fix it?", st) && lower_priority(all, st)),
+        Action::LowerPriority { all, .. } => {
+            if confirm("Fix it?", st) {
+                lower_priority(all, st);
+            }
+            Ok(false)
+        }
         Action::ClearCaches { caches } => clear_caches(caches, st),
         Action::DisableStartup { items } => disable_startup(items, st),
         Action::Command { run, undo } => {
@@ -194,19 +199,16 @@ fn signal(t: &Target, force: bool) -> bool {
     if force { succeeds("taskkill", &["/F", "/PID", &pid]) } else { succeeds("taskkill", &["/PID", &pid]) }
 }
 
-fn lower_priority(all: &[Target], st: &Style) -> bool {
+fn lower_priority(all: &[Target], st: &Style) {
     let pids: Vec<String> = still_running(all).iter().map(|t| t.pid.to_string()).collect();
     if pids.is_empty() {
-        good(st, "It already finished.");
-        return false;
+        return good(st, "It already finished.");
     }
     // One by one, because a helper that just ended would fail the whole call.
     if !pids.iter().any(|pid| succeeds("renice", &["-n", "10", "-p", pid])) {
-        bad(st, "Your system didn't allow that. Nothing was changed.");
-        return false;
+        return bad(st, "Your system didn't allow that. Nothing was changed.");
     }
     good(st, "Done. Everything else goes first now.");
-    true
 }
 
 fn clear_caches(caches: &[Cache], st: &Style) -> Result<bool> {
@@ -277,17 +279,20 @@ fn disable_startup(items: &[StartupItem], st: &Style) -> Result<bool> {
     if !confirm(&format!("Turn off {}?", fmt::list(&names)), st) {
         return Ok(false);
     }
-    let mut changed = false;
+    let mut worked = false;
     for item in picked {
         match turn_off(item) {
             Some(undo) => {
-                changed = true;
+                worked = true;
                 good(st, format!("{} won't start by itself anymore. Undo with: {undo}", item.name));
             }
             None => bad(st, format!("Could not turn off {}.", item.name)),
         }
     }
-    Ok(changed)
+    if worked {
+        println!("  {}", st.dim("You will notice it the next time you log in."));
+    }
+    Ok(false)
 }
 
 /// Turns 1-based numbers into unique indexes and ignores everything else.
