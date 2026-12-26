@@ -1,0 +1,16 @@
+whyslow launch video, voiceover script (58 seconds)
+Voice: calm, dry, a little British. It never sells. The jokes work because it stays serious.
+Say "whyslow" like the question: why slow.
+
+  0.3 s  Your computer is slow.
+  2.3 s  Here's why.
+  4.0 s  Your activity monitor shows you hundreds of processes. And zero answers.
+  9.8 s  whyslow just tells you. In plain English.
+ 15.9 s  Chrome is holding six gigabytes, so your laptop is using its disk as memory.
+ 21.3 s  That disk is almost full.
+ 23.9 s  And Docker is burning two cores.
+ 26.6 s  Every cause comes with a fix. Press one. Say yes.
+ 33.9 s  Nine gigabytes back. Three cores free.
+ 39.2 s  There is also a roast mode. It is not kind.
+ 45.2 s  No telemetry. No root access. No network. And nothing changes until you say yes.
+ 51.5 s  whyslow. Free and open source. Give it a star, and find out why.

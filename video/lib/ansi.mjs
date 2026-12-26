@@ -1,9 +1,9 @@
 // Turns the colour codes whyslow prints into HTML, one entry per line.
 export function ansiLines(text) {
   const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  let style = "";
   return text.replace(/\n$/, "").split("\n").map((line) => {
     let html = "";
-    let style = "";
     for (const [, code, chunk] of line.matchAll(/(?:\x1b\[([\d;]*)m)?([^\x1b]*)/g)) {
       if (code !== undefined) {
         const rgb = code.match(/38;2;(\d+);(\d+);(\d+)/);

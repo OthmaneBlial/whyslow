@@ -60,3 +60,11 @@ Short log of choices made while building whyslow, newest at the bottom of each s
 - **D25. This repository is its own Homebrew tap and Scoop bucket** (`Formula/`, `bucket/`), so no second repository is needed.
 - **D26. Linux binaries are static (musl).** One file runs on every distribution.
 - **D27. GitHub Actions are pinned by commit**, and release files get checksums and build provenance attestations.
+
+## Video
+
+- **D28. The video is a web page filmed by headless Chrome**, driven by 100 lines of our own code. Remotion needs a licence for companies and hundreds of packages, VHS can't do anything but terminals. This needs Node, Chrome and ffmpeg, and no packages at all.
+- **D29. The terminal text in the video is recorded from the real program** (`video/capture.py`), so it can't promise something whyslow doesn't print.
+- **D30. Idea: the video itself is slow.** Music, snail and motion run at half speed until the fixes land, then reach full speed.
+- **D31. The voice is Kokoro, running locally.** The spoken lines are committed, so a rebuild needs no speech model. The soundtrack is synthesised in code, so there is nothing to license.
+- **D32. Videos are compressed to 7 MB or less** because `cargo install --git` downloads the whole repository.

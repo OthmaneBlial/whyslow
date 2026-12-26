@@ -1,0 +1,14 @@
+[
+  {"id": "slow", "text": "Your computer is slow."},
+  {"id": "why", "text": "Here's why."},
+  {"id": "problem", "text": "Your activity monitor shows you hundreds of processes. And zero answers."},
+  {"id": "answers", "text": "whyslow just tells you. In plain English.", "say": "Why slow, just tells you. In plain English."},
+  {"id": "cause1", "text": "Chrome is holding six gigabytes, so your laptop is using its disk as memory."},
+  {"id": "cause2", "text": "That disk is almost full."},
+  {"id": "cause3", "text": "And Docker is burning two cores.", "say": "And, Dockerr is burning two cores."},
+  {"id": "fix", "text": "Every cause comes with a fix. Press one. Say yes."},
+  {"id": "freed", "text": "Nine gigabytes back. Three cores free."},
+  {"id": "roast", "text": "There is also a roast mode. It is not kind."},
+  {"id": "promise", "text": "No telemetry. No root access. No network. And nothing changes until you say yes."},
+  {"id": "end", "text": "whyslow. Free and open source. Give it a star, and find out why.", "say": "Why slow. Free, and open source. Give it a star, and find out why."}
+]

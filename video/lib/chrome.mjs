@@ -85,6 +85,8 @@ export async function openPage(url, { width, height, scale = 1 }) {
       const gone = new Promise((resolve) => chrome.on("exit", resolve));
       await send("Browser.close").catch(() => {});
       await gone;
+      socket.close();
+      chrome.stderr.destroy();
       rmSync(profile, { recursive: true, force: true });
     },
   };

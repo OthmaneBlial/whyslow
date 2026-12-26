@@ -1,0 +1,117 @@
+@font-face { font-family: Bricolage; font-weight: 800; src: url(../../docs/fonts/bricolage-extrabold.woff2); }
+@font-face { font-family: Bricolage; font-weight: 500; src: url(../../docs/fonts/bricolage-medium.woff2); }
+@font-face { font-family: Mono; src: url(../../docs/fonts/jetbrains-mono.woff2); font-weight: 100 800; }
+:root {
+  --ink: #0c1a1b; --track: #1e3233; --cream: #f5ebdd; --marmalade: #ff8b3d;
+  --tomato: #ff5d52; --honey: #ffc24b; --mint: #6fe0b2; --fog: #8ca5a3;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--ink); overflow: hidden; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); color: var(--cream); font: 800 92px/1.02 Bricolage; letter-spacing: -0.025em; }
+.tall #stage { width: 1080px; height: 1920px; }
+section { position: absolute; inset: 0; visibility: hidden; }
+b { color: var(--marmalade); font-weight: 800; }
+code, pre, .lines, #type, header { font-family: Mono; letter-spacing: 0; font-variant-ligatures: none; }
+
+/* A dialog that leaves copies of itself behind, the way slow computers do. */
+.dialog { position: absolute; left: 0; top: 0; width: 1010px; background: var(--cream); color: var(--ink); border: 5px solid var(--ink); }
+.dialog header { background: var(--marmalade); border-bottom: 5px solid var(--ink); font-size: 30px; font-weight: 700; line-height: 1; padding: 17px 24px; display: flex; justify-content: space-between; }
+.dialog p { font-size: 84px; padding: 62px 48px 40px; white-space: nowrap; }
+.dialog span.ok { display: block; width: 190px; margin: 0 48px 44px auto; padding: 17px 0 21px; border: 5px solid var(--ink); font-size: 36px; line-height: 1; text-align: center; letter-spacing: 0; }
+.tall .dialog { width: 830px; }
+.tall .dialog p { font-size: 68px; padding: 60px 42px 36px; }
+
+#why { background: var(--marmalade); color: var(--ink); }
+#why b { color: var(--cream); }
+#why p { position: absolute; left: 110px; bottom: 185px; font-size: 330px; line-height: 0.86; letter-spacing: -0.045em; transform-origin: 0 100%; }
+.tall #why p { left: 70px; bottom: 640px; font-size: 330px; width: 900px; }
+
+#wall pre { position: absolute; left: 60px; top: 0; font-size: 31px; line-height: 46px; color: #5f7a78; }
+.tall #wall pre { left: 40px; font-size: 29px; line-height: 48px; }
+#wall .shade { position: absolute; inset: 0; background: var(--ink); }
+#wall .big { position: absolute; left: 110px; bottom: 190px; font-size: 154px; line-height: 0.98; letter-spacing: -0.04em; }
+#wall .big span { display: block; }
+.tall #wall .big { left: 70px; bottom: 640px; font-size: 158px; width: 940px; }
+
+#type p { position: absolute; left: 110px; top: 330px; font-size: 258px; line-height: 1; white-space: nowrap; font-weight: 700; transform-origin: 0 0; }
+#type i { font-style: normal; color: var(--fog); }
+#type u { display: inline-block; width: 0.56em; height: 1.02em; background: var(--marmalade); vertical-align: -0.17em; margin-left: 0.04em; }
+.tall #type p { left: 60px; top: 760px; font-size: 156px; }
+
+#terminal { inset: auto; left: 110px; top: 64px; width: 1700px; height: 716px; background: #102324; border: 2px solid #294344; border-radius: 22px; overflow: hidden; }
+#terminal header { display: flex; justify-content: space-between; height: 54px; line-height: 52px; padding: 0 30px; font-size: 24px; color: var(--fog); border-bottom: 2px solid #294344; }
+#terminal .view { position: absolute; inset: 54px 0 0; overflow: hidden; }
+#terminal .lines { position: absolute; left: 34px; top: 0; font-size: 33px; line-height: 45px; font-weight: 400; }
+#terminal .lines div { width: 82ch; min-height: 45px; white-space: pre-wrap; word-break: break-all; }
+.tall #terminal { left: 34px; top: 580px; width: 1012px; height: 876px; }
+.tall #terminal .lines { left: 14px; font-size: 32.500px; line-height: 45px; }
+.tall #terminal .lines div { width: 50ch; }
+
+#keys { inset: auto; right: 110px; top: 812px; display: flex; gap: 22px; }
+#keys span { display: grid; place-items: center; width: 160px; height: 160px; border-radius: 24px; background: var(--cream); color: var(--ink); font-size: 96px; line-height: 1; padding-bottom: 14px; letter-spacing: 0; }
+.tall #keys { right: auto; left: 60px; top: 170px; }
+
+#caption { position: absolute; left: 110px; right: 110px; top: 808px; height: 170px; display: flex; flex-wrap: wrap; align-content: center; gap: 0 0.24em; font-size: 78px; line-height: 1.02; }
+.tall #caption { left: 60px; right: 60px; top: 250px; height: 310px; align-content: flex-end; font-size: 102px; }
+
+#after .score { position: absolute; left: 100px; top: 60px; display: flex; align-items: flex-end; gap: 34px; }
+#after .number { font-size: 480px; line-height: 0.8; letter-spacing: -0.055em; padding: 30px 0 34px; }
+#after .unit { font-size: 100px; line-height: 0.95; color: var(--fog); padding-bottom: 26px; }
+#after .bar { position: absolute; left: 110px; right: 110px; top: 540px; height: 60px; background: var(--track); }
+#after .bar i { position: absolute; inset: 0 auto 0 0; }
+#after .verdict { position: absolute; left: 110px; top: 632px; font-size: 56px; font-weight: 500; letter-spacing: -0.01em; }
+#after ul { position: absolute; left: 110px; right: 110px; top: 750px; list-style: none; display: flex; justify-content: space-between; }
+#after li { font-size: 108px; line-height: 0.95; color: var(--mint); letter-spacing: -0.035em; }
+#after li small { display: block; font-size: 48px; font-weight: 500; color: var(--cream); letter-spacing: -0.01em; margin-top: 10px; }
+.tall #after .score { left: 55px; top: 250px; }
+.tall #after .bar { left: 60px; right: 60px; top: 730px; }
+.tall #after .verdict { left: 60px; right: 60px; top: 830px; font-size: 58px; line-height: 1.1; }
+.tall #after ul { left: 60px; right: 60px; top: 1010px; display: block; }
+.tall #after li { display: flex; align-items: baseline; gap: 26px; margin-bottom: 34px; font-size: 118px; }
+.tall #after li small { margin: 0; font-size: 58px; }
+
+#roast { background: var(--honey); color: var(--ink); }
+#roast code { position: absolute; left: 110px; top: 90px; font-size: 48px; font-weight: 700; background: var(--ink); color: var(--cream); padding: 16px 28px 20px; }
+#roast p { position: absolute; left: 110px; right: 110px; top: 215px; font-size: 148px; line-height: 0.96; letter-spacing: -0.04em; display: flex; flex-wrap: wrap; gap: 0 0.22em; }
+#roast small { position: absolute; left: 110px; top: 838px; font: 700 40px/1.2 Mono; letter-spacing: 0; }
+.tall #roast code { left: 70px; top: 260px; }
+.tall #roast p { left: 70px; right: 60px; top: 420px; font-size: 128px; }
+.tall #roast small { left: 70px; top: 1330px; font-size: 38px; width: 920px; }
+
+#promise p { position: absolute; left: 110px; font-size: 200px; line-height: 1; letter-spacing: -0.045em; }
+#promise p:nth-child(1) { top: 70px; } #promise p:nth-child(2) { top: 275px; } #promise p:nth-child(3) { top: 480px; }
+#promise p:nth-child(4) { top: 765px; font-size: 104px; letter-spacing: -0.035em; }
+.tall #promise p { left: 70px; font-size: 152px; }
+.tall #promise p:nth-child(1) { top: 420px; } .tall #promise p:nth-child(2) { top: 590px; } .tall #promise p:nth-child(3) { top: 760px; }
+.tall #promise p:nth-child(4) { top: 1010px; right: 60px; font-size: 128px; }
+
+#end .brand { position: absolute; left: 110px; top: 96px; display: flex; align-items: flex-end; gap: 50px; }
+#end .brand svg { width: 400px; height: 300px; }
+#end h1 { font-size: 312px; line-height: 0.8; letter-spacing: -0.055em; font-weight: 800; padding-bottom: 34px; }
+#end .tagline { position: absolute; left: 110px; top: 462px; font-size: 76px; }
+#end code { position: absolute; left: 110px; top: 610px; font-size: 38px; line-height: 1.45; background: var(--cream); color: var(--ink); padding: 26px 34px 30px; font-weight: 600; white-space: pre; }
+#end .star { position: absolute; left: 110px; top: 800px; display: flex; align-items: center; gap: 26px; font-size: 70px; }
+#end .star svg { width: 96px; height: 96px; }
+.tall #end .brand { left: 60px; top: 300px; flex-direction: column; align-items: flex-start; gap: 60px; }
+.tall #end h1 { font-size: 240px; padding: 0; }
+.tall #end .tagline { left: 66px; right: 60px; top: 890px; font-size: 84px; }
+.tall #end code { left: 66px; top: 1110px; font-size: 31px; }
+.tall #end .star { left: 66px; top: 1310px; font-size: 54px; gap: 20px; }
+.tall #end .star svg { width: 76px; height: 76px; }
+
+#trail { position: absolute; left: 0; right: 0; bottom: 0; height: 100px; }
+#trail i { position: absolute; left: 0; bottom: 26px; height: 12px; border-radius: 0 6px 6px 0; }
+#trail svg { position: absolute; left: 0; bottom: 20px; width: 128px; height: 96px; transform-origin: 50% 92%; }
+.tall #trail { bottom: 330px; }
+
+/* The README loop: only the terminal, edge to edge. */
+.loop #stage { width: 1200px; height: 750px; }
+.loop #terminal { inset: 0 0 62px; width: auto; height: auto; border: 0; border-radius: 0; background: var(--ink); }
+.loop #terminal header { display: none; }
+.loop #terminal .view { inset: 0; }
+.loop #terminal .lines { left: 22px; font-size: 23.5px; line-height: 33px; }
+.loop #terminal .lines div { min-height: 33px; }
+.loop #terminal u { display: inline-block; width: 0.6em; height: 1.1em; background: var(--marmalade); vertical-align: -0.2em; }
+.loop #trail { height: 62px; background: var(--ink); }
+.loop #trail i { bottom: 12px; height: 7px; }
+.loop #trail svg { width: 72px; height: 54px; bottom: 8px; }
