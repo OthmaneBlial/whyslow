@@ -71,6 +71,7 @@ Never ask anybody for upvotes. [Hacker News](https://news.ycombinator.com/newsgu
 > - On Fedora, swap is compressed memory (zram) and never touches the disk. The first version got that wrong.
 > - On cloud machines the root disk is called /dev/root, which no kernel statistic knows.
 > - A script that starts 400 programs per second is invisible in top, because each one is gone before top looks. macOS hands out process numbers in order, so the numbers of whyslow's own two child processes tell how many were started in between.
+> - On macOS, the memory number the sysinfo library calls "available" doesn't move when you quit a program that holds 1.7 GB. It counts memory that is in use but could be compressed. A test that really quits a program found that.
 >
 > One Rust binary, 3 to 4 MB. No root, no telemetry, no networking code. macOS, Linux and Windows. `whyslow --demo` shows an invented laptop if yours is fine.
 >
@@ -108,7 +109,7 @@ Only if the current rules allow it, see above.
 >
 > - `sysinfo` for the basics, and `/proc`, `/sys`, `vm_stat`, `pmset` and a few Win32 calls for the rest: swap traffic, pressure stalls, throttling, startup items
 > - `ratatui` for the live view and `resvg` for the picture you can share
-> - about 3.3 MB, starts in 7 ms, uses about 230 ms of CPU for a full diagnosis
+> - about 3.3 MB, starts in 6 ms, uses 0.2 to 0.4 s of CPU for a full diagnosis
 > - static musl builds, `cfg`-gated collectors, CI on three systems
 >
 > I'm not sure about two choices and would like opinions: static tables instead of a rule language, and running system tools like `vm_stat` instead of binding Mach calls.
